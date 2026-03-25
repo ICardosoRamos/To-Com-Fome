@@ -84,8 +84,9 @@ O diferencial principal é:
      - **a caminho** se já estiver pronto e habilitado para entrega
      - ou **aguardando preparo** (quando o motoboy já está vinculado, mas o item ainda não ficou pronto)
 7. **Motoboy inicia a entrega**:
-   - Pode ter mais de um QR/pedido escaneado.
+   - Pode ter mais de um QR/pedido escaneado (incluindo pedidos de lojas diferentes, se o motoboy estiver vinculado às duas).
    - A ordem de rota pode ser definida pelo motoboy em conjunto com a regra da loja.
+   - O app deve exibir simultaneamente as entregas ativas vinculadas à conta do motoboy (mesmo que venham de lojas diferentes), permitindo acompanhar e iniciar cada entrega conforme a operação.
 8. **Cliente acompanha rastreio** quando aplicável (“pronto” e entrega iniciada).
 9. **Conclusão**: motoboy finaliza e o pedido fecha.
 
@@ -188,6 +189,7 @@ Abaixo está um roteiro prático, do mais “construtivo” para iniciar o proje
 
 - Loja: confirmar regra de “é a vez de quem?” e limites práticos de operação.
 - Loja: confirmar como o QR vai aparecer no cupom fiscal e em qual estado do pedido.
+- Operação: validar cenário de 2 lojas online com o mesmo motoboy e 2 QR, garantindo entregas simultâneas aparecendo no app (1 por pedido).
 - Operação: validar o que o cliente vê em cada transição (principalmente “aguardando preparo” vs “a caminho”).
 - Pagamentos/estornos: confirmar com PSP/contratos como o reembolso “sobe” e como o custo é tratado em casos reais.
 
