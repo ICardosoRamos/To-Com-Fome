@@ -77,6 +77,11 @@ O objetivo do **Analisys-To-Com-Fome** é permitir que restaurantes/lanchonetes 
 * App cliente
 * App motoboy
 
+### Autenticação (web e apps)
+
+* **Um único modelo:** login/registro na API retorna **JWT**; cliente, portal da loja e app do motoboy usam o **mesmo contrato** (`Authorization: Bearer …`).
+* O que muda entre plataformas é **onde guardar o token** (storage do browser, Keychain/SecureStore no mobile), não a forma de login na API.
+
 ---
 
 ## Fluxo do Pedido (Estados)
@@ -113,6 +118,15 @@ Se motoboy escanear antes de pronto:
 8. Entrega iniciada
 9. Pedido concluído
 
+### Como isso se traduz na arquitetura (produto + técnico)
+
+* **Fonte da verdade:** todo pedido **persiste no banco** (Postgres), com `storeId`, itens, status, cliente, entregador (quando existir), etc.
+* **Cliente → API:** o app cliente usa HTTP (ex.: criar pedido, pagar, acompanhar). Autenticação com **JWT** (`Authorization: Bearer …`).
+* **Loja “vê o pedido chegando” (sem ficar só atualizando a página):** o portal da loja deve **conectar em WebSocket** e entrar numa **sala lógica** da própria loja (ex.: `store:<storeId>`). Quando um pedido relevante é criado ou muda de status, o **backend emite um evento** para essa sala — aí a UI pode **alertar com som** e atualizar a lista.
+* **Payload dos eventos (recomendação para evoluir bem):** preferir eventos **“magros”** no WS (ex.: `orderId`, tipo de evento, `status`) e o front buscar o detalhe via **GET** da API; alternativa “gorda” é mandar o objeto completo no WS (mais rápido no curto prazo, mais acoplado depois).
+* **Se a loja estiver offline:** o pedido **continua no banco**; ao reabrir o portal, a loja **sincroniza** pela API (lista/filtros). O WS é o canal de **tempo real**, não o único registro.
+* **Filas (Redis/BullMQ, etc.):** **não são obrigatórias** para ter tempo real; servem mais para **trabalho assíncrono**, retries e escala. Podem entrar depois sem mudar a ideia “persistir + avisar por WS”.
+
 ---
 
 ## QR Code (Atualizado)
@@ -131,6 +145,12 @@ Se motoboy escanear antes de pronto:
 
 * PIX e cartão
 * 100% online
+
+### Webhooks (PSP)
+
+* O **provedor de pagamento** (PIX/cartão) normalmente **confirma** pagamento, falha, expiração ou estorno via **webhook** (HTTP `POST` para uma URL pública sua), em vez de o app ficar consultando em loop.
+* Boas práticas: **validar assinatura** (ou segredo) do provedor, processar de forma **idempotente** (mesmo evento pode chegar duas vezes) e **atualizar pedido/pagamento** no banco de forma consistente.
+* Em desenvolvimento pode existir um fluxo **mock**; em produção, substituir pela validação e mapeamento do PSP real.
 
 ### Estornos
 
@@ -182,17 +202,23 @@ Se motoboy escanear antes de pronto:
 * Monorepo
 * React (web)
 * Expo (mobile)
-* NestJS backend
+* NestJS backend (`/api/v1` como prefixo da API REST)
 * Postgres
-* **Prisma ORM**
+* **Prisma ORM** (URL direta `postgresql://…` para app + ferramentas; client gerado em `@prisma/client`)
+* **OpenAPI / Swagger** (no backend Nest: UI em `/api/v1/docs` e especificação em `/api/v1/docs-json`, com health fora do prefixo em `/health`)
+* **Tempo real (planejado / em evolução):** WebSocket com **salas** por loja (e opcionalmente por pedido/usuário) para alertas e atualização de status sem depender só de polling
+
+### Infraestrutura (nota)
+
+* Custos **AWS** vs **VPS + orquestrador tipo Dokploy** variam muito (tráfego, RDS, balanceadores, NAT, etc.). Para MVP costuma ser mais previsível um **servidor único**; AWS escala e serviços gerenciados com mais camadas de custo.
 
 ---
 
 ## Roadmap Técnico
 
 1. Monorepo
-2. OpenAPI
-3. Modelagem banco
+2. ~~OpenAPI~~ (Swagger/OpenAPI disponível no backend Nest)
+3. ~~Modelagem banco~~ (schema Prisma + migrações; seed inicial de usuários por migration)
 4. Mock fluxo
 5. Integração pagamento
 6. QR scan
@@ -200,6 +226,7 @@ Se motoboy escanear antes de pronto:
 8. Chat
 9. Portal loja
 10. Observabilidade
+11. WebSocket (salas por loja / pedido; alertas no portal)
 
 ---
 
@@ -210,10 +237,12 @@ Se motoboy escanear antes de pronto:
 * Estados claros
 * Cancelamento centralizado
 * Limite de pedidos por cliente
+* **Tempo real no portal da loja** (som + evento ao criar/atualizar pedido), sem confundir WS com persistência: **banco sempre é a verdade**
 
 ---
 
 ## Próximo Passo
 
-* Modelar schema Prisma
-* Iniciar desenvolvimento do MVP
+* Implementar **gateway WebSocket** no Nest (salas `store:<id>`, auth na conexão) e emitir eventos após criar/atualizar pedido
+* Completar **integração com PSP real** (checkout + webhooks + idempotência)
+* Evoluir **portal da loja** (React) consumindo API + WS
