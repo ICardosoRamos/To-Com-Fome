@@ -1,0 +1,59 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiParam, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { CreateStoreDto } from './dto/create-store.dto';
+import { UpdateStoreDto } from './dto/update-store.dto';
+import { StoresService } from './stores.service';
+
+@ApiTags('Stores')
+@ApiBearerAuth('access-token')
+@Controller('stores')
+export class StoresController {
+  constructor(private readonly stores: StoresService) {}
+
+  @Get()
+  list() {
+    return this.stores.listPublic();
+  }
+
+  @Get(':id')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    format: 'uuid',
+    description: 'ID da loja',
+  })
+  getById(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.stores.getById(id);
+  }
+
+  @Post()
+  @ApiBody({ type: CreateStoreDto })
+  create(@CurrentUser() user: Express.User, @Body() dto: CreateStoreDto) {
+    return this.stores.create(user.id, user.role, dto);
+  }
+
+  @Patch(':id')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    format: 'uuid',
+    description: 'ID da loja',
+  })
+  @ApiBody({ type: UpdateStoreDto })
+  update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() user: Express.User,
+    @Body() dto: UpdateStoreDto,
+  ) {
+    return this.stores.update(id, user.id, user.role, dto);
+  }
+}

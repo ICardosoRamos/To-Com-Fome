@@ -1,0 +1,155 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, UserRole } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { CreateStoreDto } from './dto/create-store.dto';
+import { UpdateStoreDto } from './dto/update-store.dto';
+import { randomBytes } from 'node:crypto';
+
+@Injectable()
+export class StoresService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  listPublic() {
+    return this.prisma.store.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        deliveryFee: true,
+        minimumOrder: true,
+        city: true,
+        state: true,
+      },
+    });
+  }
+
+  async getById(id: string) {
+    const store = await this.prisma.store.findUnique({ where: { id } });
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+    return store;
+  }
+
+  async create(ownerId: string, ownerRole: UserRole, dto: CreateStoreDto) {
+    if (ownerRole !== UserRole.STORE_ADMIN) {
+      throw new ForbiddenException('Only store admins can create stores');
+    }
+
+    const slug = this.makeUniqueSlug(dto.name, dto.slug);
+    try {
+      return await this.prisma.store.create({
+        data: {
+          ownerId,
+          name: dto.name,
+          slug,
+          description: dto.description,
+          isActive: dto.isActive ?? true,
+          addressLine1: dto.addressLine1,
+          city: dto.city,
+          state: dto.state,
+          postalCode: dto.postalCode,
+          deliveryFee: new Prisma.Decimal(0),
+          minimumOrder: new Prisma.Decimal(0),
+        },
+      });
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Slug already in use');
+      }
+      throw e;
+    }
+  }
+
+  async update(
+    storeId: string,
+    userId: string,
+    userRole: UserRole,
+    dto: UpdateStoreDto,
+  ) {
+    await this.assertStoreWriteAccess(storeId, userId, userRole);
+
+    const data: Prisma.StoreUpdateInput = {
+      name: dto.name,
+      slug: dto.slug ? this.slugify(dto.slug) : undefined,
+      description: dto.description,
+      isActive: dto.isActive,
+      addressLine1: dto.addressLine1,
+      city: dto.city,
+      state: dto.state,
+      postalCode: dto.postalCode,
+    };
+
+    if (dto.deliveryFee !== undefined) {
+      data.deliveryFee = new Prisma.Decimal(dto.deliveryFee);
+    }
+    if (dto.minimumOrder !== undefined) {
+      data.minimumOrder = new Prisma.Decimal(dto.minimumOrder);
+    }
+
+    try {
+      return await this.prisma.store.update({
+        where: { id: storeId },
+        data,
+      });
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Slug already in use');
+      }
+      throw e;
+    }
+  }
+
+  async assertStoreWriteAccess(
+    storeId: string,
+    userId: string,
+    userRole: UserRole,
+  ) {
+    const store = await this.getById(storeId);
+    if (userRole === UserRole.STORE_ADMIN && store.ownerId === userId) {
+      return store;
+    }
+    if (userRole === UserRole.STORE_STAFF) {
+      const staff = await this.prisma.storeStaff.findFirst({
+        where: { storeId, userId },
+      });
+      if (staff) {
+        return store;
+      }
+    }
+    throw new ForbiddenException('No access to this store');
+  }
+
+  private makeUniqueSlug(name: string, explicit?: string) {
+    if (explicit?.trim().length) {
+      return this.slugify(explicit);
+    }
+    const base = this.slugify(name);
+    const suffix = randomBytes(3).toString('hex');
+    return `${base || 'loja'}-${suffix}`;
+  }
+
+  private slugify(raw: string) {
+    return raw
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 80);
+  }
+}
