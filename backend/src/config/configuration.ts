@@ -13,6 +13,15 @@ export default () => ({
   },
   security: {
     paymentWebhookSecret: process.env.PAYMENT_WEBHOOK_SECRET ?? '',
+    loginCodeSecret: process.env.LOGIN_CODE_SECRET ?? '',
+  },
+  mail: {
+    from: process.env.MAIL_FROM ?? 'no-reply@tocomfome.local',
+    host: process.env.SMTP_HOST ?? '',
+    port: parseInt(process.env.SMTP_PORT ?? '587', 10),
+    secure: (process.env.SMTP_SECURE ?? 'false') === 'true',
+    user: process.env.SMTP_USER ?? '',
+    pass: process.env.SMTP_PASS ?? '',
   },
 });
 

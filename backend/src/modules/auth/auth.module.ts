@@ -1,14 +1,36 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
+import { MailerModule } from '@nestjs-modules/mailer';
 import type { SignOptions } from 'jsonwebtoken';
 import { PassportModule } from '@nestjs/passport';
+import { CartModule } from '../cart/cart.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
+import { LoginMailerService } from './login-mailer.service';
 
 @Module({
   imports: [
+    CartModule,
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (config: ConfigService) => ({
+        transport: {
+          host: config.get<string>('mail.host'),
+          port: config.get<number>('mail.port', 587),
+          secure: config.get<boolean>('mail.secure', false),
+          auth: {
+            user: config.get<string>('mail.user'),
+            pass: config.get<string>('mail.pass'),
+          },
+        },
+        defaults: {
+          from: config.get<string>('mail.from', 'no-reply@tocomfome.local'),
+        },
+      }),
+      inject: [ConfigService],
+    }),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -25,7 +47,7 @@ import { JwtStrategy } from './jwt.strategy';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, LoginMailerService],
   exports: [AuthService],
 })
 export class AuthModule {}

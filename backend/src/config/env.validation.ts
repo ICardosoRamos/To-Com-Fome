@@ -24,4 +24,15 @@ export const envValidationSchema = Joi.object({
     then: Joi.string().optional().allow(''),
     otherwise: Joi.string().default('dev-webhook-secret-local-only'),
   }),
+  LOGIN_CODE_SECRET: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string().min(16).required(),
+    otherwise: Joi.string().min(16).default('dev-login-code-secret-12345'),
+  }),
+  MAIL_FROM: Joi.string().email().default('no-reply@tocomfome.local'),
+  SMTP_HOST: Joi.string().optional().allow(''),
+  SMTP_PORT: Joi.number().port().default(587),
+  SMTP_SECURE: Joi.string().valid('true', 'false').default('false'),
+  SMTP_USER: Joi.string().optional().allow(''),
+  SMTP_PASS: Joi.string().optional().allow(''),
 });

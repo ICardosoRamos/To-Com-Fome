@@ -5,6 +5,7 @@ import configuration from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AuthModule } from './modules/auth/auth.module';
+import { CartModule } from './modules/cart/cart.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { CourierModule } from './modules/courier/courier.module';
 import { HealthModule } from './modules/health/health.module';
@@ -27,6 +28,7 @@ import { AppController } from './app.controller';
     PrismaModule,
     HealthModule,
     AuthModule,
+    CartModule,
     StoresModule,
     MenuModule,
     OrdersModule,

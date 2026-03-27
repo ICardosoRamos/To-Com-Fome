@@ -3,6 +3,7 @@ import type { UserRole } from '@prisma/client';
 export type RequestUser = {
   id: string;
   role: UserRole;
+  deviceId: string;
 };
 
 declare global {
