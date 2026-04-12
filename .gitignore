@@ -1,3 +1,5 @@
+# Backend
+
 # compiled output
 backend/dist
 backend/node_modules
@@ -56,3 +58,17 @@ backend/*.pid.lock
 backend/report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Prisma client padrão fica em node_modules/@prisma/client (gerado por prisma generate)
+
+# Store Portal
+store-portal/dist
+store-portal/node_modules
+store-portal/build
+
+# Logs
+store-portal/logs
+store-portal/*.log
+store-portal/npm-debug.log*
+store-portal/pnpm-debug.log*
+store-portal/yarn-debug.log*
+store-portal/yarn-error.log*
+store-portal/lerna-debug.log*
