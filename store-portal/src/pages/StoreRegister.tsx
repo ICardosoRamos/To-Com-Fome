@@ -1,35 +1,57 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import { storesApi } from "@/lib/api-client";
-import { formatCNPJ, cleanCNPJ, isValidCNPJ, lookupCNPJ, validateCNAE, type CNPJLookupResult } from "@/lib/cnpj";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, Store, CheckCircle2, XCircle, Search, ArrowLeft } from "lucide-react";
-import { toast } from "sonner";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  formatCNPJ,
+  cleanCNPJ,
+  isValidCNPJ,
+  lookupCNPJ,
+  validateCNAE,
+  type CNPJLookupResult,
+} from '@/lib/cnpj';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Loader2,
+  Store,
+  CheckCircle2,
+  XCircle,
+  Search,
+  ArrowLeft,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useCreateStoreMutation } from '@/hooks/api/useStores';
+import { getApiErrorMessage } from '@/api/json';
 
 export default function StoreRegisterPage() {
   const navigate = useNavigate();
   const { refreshStores } = useAuth();
+  const createStore = useCreateStoreMutation();
 
-  const [cnpj, setCnpj] = useState("");
+  const [cnpj, setCnpj] = useState('');
   const [cnpjData, setCnpjData] = useState<CNPJLookupResult | null>(null);
   const [cnaeValid, setCnaeValid] = useState<boolean | null>(null);
-  const [matchedCNAEs, setMatchedCNAEs] = useState<{ codigo: string; descricao: string }[]>([]);
+  const [matchedCNAEs, setMatchedCNAEs] = useState<
+    { codigo: string; descricao: string }[]
+  >([]);
   const [isLookingUp, setIsLookingUp] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
 
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
 
   const handleCnpjChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const formatted = formatCNPJ(e.target.value);
     setCnpj(formatted);
-    // Reset lookup when CNPJ changes
     if (cnpjData) {
       setCnpjData(null);
       setCnaeValid(null);
@@ -40,7 +62,7 @@ export default function StoreRegisterPage() {
   const handleLookupCNPJ = async () => {
     const clean = cleanCNPJ(cnpj);
     if (!isValidCNPJ(clean)) {
-      toast.error("CNPJ inválido. Verifique os dígitos.");
+      toast.error('CNPJ inválido. Verifique os dígitos.');
       return;
     }
 
@@ -50,7 +72,7 @@ export default function StoreRegisterPage() {
       setCnpjData(data);
 
       if (data.situacao_cadastral !== 2) {
-        toast.error("Este CNPJ não está com situação cadastral ativa.");
+        toast.error('Este CNPJ não está com situação cadastral ativa.');
         setCnaeValid(false);
         return;
       }
@@ -59,21 +81,31 @@ export default function StoreRegisterPage() {
       setCnaeValid(valid);
       setMatchedCNAEs(matched);
 
-      // Pre-fill fields
       setName(data.nome_fantasia || data.razao_social);
-      setPhone(data.ddd_telefone_1 || "");
-      const addr = [data.logradouro, data.numero, data.complemento, data.bairro, data.municipio, data.uf]
+      setPhone(data.ddd_telefone_1 || '');
+      const addr = [
+        data.logradouro,
+        data.numero,
+        data.complemento,
+        data.bairro,
+        data.municipio,
+        data.uf,
+      ]
         .filter(Boolean)
-        .join(", ");
+        .join(', ');
       setAddress(addr);
 
       if (!valid) {
-        toast.error("O CNAE deste CNPJ não corresponde a um estabelecimento de alimentação.");
+        toast.error(
+          'O CNAE deste CNPJ não corresponde a um estabelecimento de alimentação.',
+        );
       } else {
-        toast.success("CNPJ validado com sucesso!");
+        toast.success('CNPJ validado com sucesso!');
       }
-    } catch (error: any) {
-      toast.error(error.message || "Erro ao consultar CNPJ.");
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error ? error.message : 'Erro ao consultar CNPJ.',
+      );
     } finally {
       setIsLookingUp(false);
     }
@@ -82,25 +114,24 @@ export default function StoreRegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cnaeValid) {
-      toast.error("Valide o CNPJ antes de continuar.");
+      toast.error('Valide o CNPJ antes de continuar.');
       return;
     }
 
-    setIsSaving(true);
     try {
-      await storesApi.create({
+      await createStore.mutateAsync({
         name,
-        cnpj: cleanCNPJ(cnpj),
-        address,
-        phone,
+        addressLine1: address || undefined,
+        description:
+          [phone && `Tel: ${phone}`, cnpj && `CNPJ: ${cleanCNPJ(cnpj)}`]
+            .filter(Boolean)
+            .join(' · ') || undefined,
       });
       await refreshStores();
-      toast.success("Loja cadastrada com sucesso!");
-      navigate("/");
-    } catch (error: any) {
-      toast.error(error.message || "Erro ao cadastrar loja.");
-    } finally {
-      setIsSaving(false);
+      toast.success('Loja cadastrada com sucesso!');
+      navigate('/');
+    } catch (error: unknown) {
+      toast.error(await getApiErrorMessage(error));
     }
   };
 
@@ -120,13 +151,14 @@ export default function StoreRegisterPage() {
               </div>
               <div>
                 <CardTitle>Cadastrar Loja</CardTitle>
-                <CardDescription>Informe o CNPJ para validar e preencher os dados</CardDescription>
+                <CardDescription>
+                  Informe o CNPJ para validar e preencher os dados
+                </CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* CNPJ Field */}
               <div className="space-y-2">
                 <Label htmlFor="cnpj">CNPJ</Label>
                 <div className="flex gap-2">
@@ -152,9 +184,10 @@ export default function StoreRegisterPage() {
                   </Button>
                 </div>
 
-                {/* CNAE Validation Result */}
                 {cnaeValid !== null && (
-                  <div className={`p-3 rounded-lg border ${cnaeValid ? "bg-accent border-secondary" : "bg-destructive/10 border-destructive/30"}`}>
+                  <div
+                    className={`p-3 rounded-lg border ${cnaeValid ? 'bg-accent border-secondary' : 'bg-destructive/10 border-destructive/30'}`}
+                  >
                     <div className="flex items-center gap-2 mb-1">
                       {cnaeValid ? (
                         <CheckCircle2 className="h-4 w-4 text-secondary" />
@@ -162,13 +195,19 @@ export default function StoreRegisterPage() {
                         <XCircle className="h-4 w-4 text-destructive" />
                       )}
                       <span className="font-medium text-sm">
-                        {cnaeValid ? "CNAE válido para alimentação" : "CNAE não compatível"}
+                        {cnaeValid
+                          ? 'CNAE válido para alimentação'
+                          : 'CNAE não compatível'}
                       </span>
                     </div>
                     {matchedCNAEs.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-2">
                         {matchedCNAEs.map((cnae) => (
-                          <Badge key={cnae.codigo} variant="secondary" className="text-xs">
+                          <Badge
+                            key={cnae.codigo}
+                            variant="secondary"
+                            className="text-xs"
+                          >
                             {cnae.codigo} — {cnae.descricao}
                           </Badge>
                         ))}
@@ -183,7 +222,6 @@ export default function StoreRegisterPage() {
                 )}
               </div>
 
-              {/* Store Fields (shown after CNPJ validation) */}
               {cnaeValid && (
                 <div className="space-y-4 animate-fade-in">
                   <div className="space-y-2">
@@ -217,11 +255,15 @@ export default function StoreRegisterPage() {
                     />
                   </div>
 
-                  <Button type="submit" className="w-full" disabled={isSaving}>
-                    {isSaving ? (
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={createStore.isPending}
+                  >
+                    {createStore.isPending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      "Cadastrar Loja"
+                      'Cadastrar Loja'
                     )}
                   </Button>
                 </div>

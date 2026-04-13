@@ -1,37 +1,54 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { UtensilsCrossed, Mail, Lock, Loader2, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  UtensilsCrossed,
+  Mail,
+  Lock,
+  Loader2,
+  ShieldCheck,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { getApiErrorMessage } from '@/api/json';
 
 export default function LoginPage() {
   const { login, verifyDevice } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showDeviceVerification, setShowDeviceVerification] = useState(false);
-  const [verificationCode, setVerificationCode] = useState("");
+  const [verificationCode, setVerificationCode] = useState('');
+  const [verificationId, setVerificationId] = useState<string | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     try {
       const result = await login(email, password);
-      if (result.requiresDeviceVerification) {
+      if (result.requiresDeviceVerification && result.verificationId) {
+        setVerificationId(result.verificationId);
         setShowDeviceVerification(true);
-        toast.info("Verificação de dispositivo necessária. Verifique seu e-mail.");
+        toast.info(
+          'Verificação de dispositivo necessária. Verifique seu e-mail.',
+        );
       } else {
-        toast.success("Login realizado com sucesso!");
-        navigate("/");
+        toast.success('Login realizado com sucesso!');
+        navigate('/');
       }
-    } catch (error: any) {
-      toast.error(error.message || "Falha no login. Verifique suas credenciais.");
+    } catch (error: unknown) {
+      toast.error(await getApiErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
@@ -39,13 +56,17 @@ export default function LoginPage() {
 
   const handleVerifyDevice = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!verificationId) {
+      toast.error('Sessão de verificação inválida. Faça login novamente.');
+      return;
+    }
     setIsLoading(true);
     try {
-      await verifyDevice(verificationCode, email);
-      toast.success("Dispositivo verificado com sucesso!");
-      navigate("/");
-    } catch (error: any) {
-      toast.error(error.message || "Código inválido. Tente novamente.");
+      await verifyDevice(verificationCode, email, verificationId);
+      toast.success('Dispositivo verificado com sucesso!');
+      navigate('/');
+    } catch (error: unknown) {
+      toast.error(await getApiErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
@@ -59,19 +80,23 @@ export default function LoginPage() {
           <div className="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center shadow-primary mb-4">
             <UtensilsCrossed className="w-8 h-8 text-primary-foreground" />
           </div>
-          <h1 className="text-2xl font-bold text-foreground">Portal do Restaurante</h1>
-          <p className="text-muted-foreground mt-1">Gerencie seu estabelecimento</p>
+          <h1 className="text-2xl font-bold text-foreground">
+            Portal do Restaurante
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Gerencie seu estabelecimento
+          </p>
         </div>
 
         <Card className="shadow-card-hover border-border">
           <CardHeader className="text-center">
             <CardTitle className="text-xl">
-              {showDeviceVerification ? "Verificar Dispositivo" : "Entrar"}
+              {showDeviceVerification ? 'Verificar Dispositivo' : 'Entrar'}
             </CardTitle>
             <CardDescription>
               {showDeviceVerification
-                ? "Digite o código enviado para seu e-mail"
-                : "Use suas credenciais para acessar"}
+                ? 'Digite o código enviado para seu e-mail'
+                : 'Use suas credenciais para acessar'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -111,7 +136,7 @@ export default function LoginPage() {
                   {isLoading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    "Entrar"
+                    'Entrar'
                   )}
                 </Button>
               </form>
@@ -137,14 +162,17 @@ export default function LoginPage() {
                   {isLoading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    "Verificar"
+                    'Verificar'
                   )}
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   className="w-full"
-                  onClick={() => setShowDeviceVerification(false)}
+                  onClick={() => {
+                    setShowDeviceVerification(false);
+                    setVerificationId(null);
+                  }}
                 >
                   Voltar ao login
                 </Button>

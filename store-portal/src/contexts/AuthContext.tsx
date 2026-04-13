@@ -1,112 +1,249 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
-import { authApi, setAccessToken, getAccessToken, storesApi, type Store } from "@/lib/api-client";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { AuthApi } from '@/api/generated/apis/AuthApi';
+import { Configuration } from '@/api/generated/runtime';
+import { getApiBaseUrl } from '@/api/env';
+import { readJson } from '@/api/json';
+import { createOpenApiConfiguration } from '@/api/openapi-configuration';
+import {
+  getAccessToken,
+  getStoredUserEmail,
+  setAccessToken,
+  setStoredUserEmail,
+} from '@/api/tokens';
+import type { StoreDetail, StoreListItem } from '@/api/types';
+import { getDeviceId } from '@/lib/device-id';
+import {
+  useStoreDetailQuery,
+  useStoresListQuery,
+} from '@/hooks/api/useStores';
+import { qk } from '@/hooks/api/query-keys';
+
+const CURRENT_STORE_KEY = 'current_store_id';
 
 interface User {
   email: string;
 }
 
+type LoginResult =
+  | { requiresDeviceVerification: true; verificationId: string }
+  | Record<string, never>;
+
 interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  currentStore: Store | null;
-  stores: Store[];
-  login: (email: string, password: string) => Promise<{ requiresDeviceVerification?: boolean }>;
-  verifyDevice: (code: string, email: string) => Promise<void>;
+  accessToken: string | null;
+  currentStore: StoreDetail | StoreListItem | null;
+  stores: StoreListItem[];
+  storesLoading: boolean;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  verifyDevice: (
+    code: string,
+    email: string,
+    verificationId: string,
+  ) => Promise<void>;
   logout: () => Promise<void>;
-  setCurrentStore: (store: Store) => void;
+  setCurrentStore: (store: StoreListItem | StoreDetail) => void;
   refreshStores: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [stores, setStores] = useState<Store[]>([]);
-  const [currentStore, setCurrentStore] = useState<Store | null>(null);
+function readCurrentStoreId(): string | null {
+  try {
+    return localStorage.getItem(CURRENT_STORE_KEY);
+  } catch {
+    return null;
+  }
+}
 
-  const refreshStores = useCallback(async () => {
-    try {
-      const storesList = await storesApi.list();
-      setStores(storesList);
-      if (storesList.length > 0 && !currentStore) {
-        const savedStoreId = localStorage.getItem("current_store_id");
-        const saved = storesList.find((s) => s.id === savedStoreId);
-        setCurrentStore(saved || storesList[0]);
-      }
-    } catch {
-      // user may not have stores yet
-    }
-  }, [currentStore]);
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  const [accessToken, setTokenState] = useState<string | null>(() =>
+    getAccessToken(),
+  );
+  const [user, setUser] = useState<User | null>(() => {
+    if (!getAccessToken()) return null;
+    const email = getStoredUserEmail();
+    return email ? { email } : null;
+  });
+  const [hydrated, setHydrated] = useState(false);
+  const [currentStoreId, setCurrentStoreId] = useState<string | null>(() =>
+    readCurrentStoreId(),
+  );
+
+  const storesQuery = useStoresListQuery(!!accessToken);
+  const storeDetailQuery = useStoreDetailQuery(
+    currentStoreId,
+    !!accessToken && !!currentStoreId,
+  );
 
   useEffect(() => {
-    const token = getAccessToken();
-    if (token) {
-      // We have a stored token, assume authenticated
-      // In a real app we'd validate the token
-      setUser({ email: localStorage.getItem("user_email") || "" });
-      refreshStores().finally(() => setIsLoading(false));
-    } else {
-      setIsLoading(false);
-    }
+    setHydrated(true);
   }, []);
 
-  const handleSetCurrentStore = useCallback((store: Store) => {
-    setCurrentStore(store);
-    localStorage.setItem("current_store_id", store.id);
-  }, []);
+  const stores = storesQuery.data ?? [];
 
-  const login = useCallback(async (email: string, password: string) => {
-    try {
-      const result = await authApi.login({ email, password });
-      setAccessToken(result.access_token);
-      localStorage.setItem("user_email", email);
-      setUser({ email });
-      await refreshStores();
-      return {};
-    } catch (error: any) {
-      if (error.status === 403 && error.body?.requiresDeviceVerification) {
-        return { requiresDeviceVerification: true };
+  useEffect(() => {
+    if (!storesQuery.data?.length) return;
+    const ids = new Set(storesQuery.data.map((s) => s.id));
+    if (!currentStoreId || !ids.has(currentStoreId)) {
+      const next = storesQuery.data[0].id;
+      setCurrentStoreId(next);
+      try {
+        localStorage.setItem(CURRENT_STORE_KEY, next);
+      } catch {
+        /* ignore */
       }
-      throw error;
     }
-  }, [refreshStores]);
+  }, [storesQuery.data, currentStoreId]);
 
-  const verifyDevice = useCallback(async (code: string, email: string) => {
-    const result = await authApi.verifyDevice({ code, email });
-    setAccessToken(result.access_token);
-    localStorage.setItem("user_email", email);
-    setUser({ email });
-    await refreshStores();
-  }, [refreshStores]);
+  const currentStore = useMemo(() => {
+    if (!currentStoreId) return null;
+    const detail = storeDetailQuery.data;
+    if (detail && detail.id === currentStoreId) return detail;
+    return stores.find((s) => s.id === currentStoreId) ?? null;
+  }, [currentStoreId, storeDetailQuery.data, stores]);
+
+  const isLoading =
+    !hydrated || (!!accessToken && storesQuery.isLoading && !storesQuery.data);
+
+  const handleSetCurrentStore = useCallback((store: StoreListItem | StoreDetail) => {
+    setCurrentStoreId(store.id);
+    try {
+      localStorage.setItem(CURRENT_STORE_KEY, store.id);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshStores = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: qk.stores });
+    if (currentStoreId) {
+      await queryClient.invalidateQueries({ queryKey: qk.store(currentStoreId) });
+    }
+  }, [queryClient, currentStoreId]);
+
+  const login = useCallback(
+    async (email: string, password: string): Promise<LoginResult> => {
+      const authApi = new AuthApi(
+        new Configuration({ basePath: getApiBaseUrl() }),
+      );
+      const raw = await authApi.authControllerLoginRaw({
+        loginDto: {
+          email,
+          password,
+          deviceId: getDeviceId(),
+          deviceLabel: 'Portal web',
+        },
+      });
+      const data = (await readJson(raw.raw)) as {
+        accessToken?: string;
+        requiresDeviceVerification?: boolean;
+        verificationId?: string;
+        user?: { email?: string };
+      };
+
+      if (data.requiresDeviceVerification && data.verificationId) {
+        return {
+          requiresDeviceVerification: true,
+          verificationId: data.verificationId,
+        };
+      }
+
+      if (data.accessToken) {
+        setAccessToken(data.accessToken);
+        setTokenState(data.accessToken);
+        const em = data.user?.email ?? email;
+        setStoredUserEmail(em);
+        setUser({ email: em });
+        await queryClient.invalidateQueries({ queryKey: qk.stores });
+        return {};
+      }
+
+      throw new Error('Resposta de login inválida');
+    },
+    [queryClient],
+  );
+
+  const verifyDevice = useCallback(
+    async (code: string, email: string, verificationId: string) => {
+      const authApi = new AuthApi(
+        new Configuration({ basePath: getApiBaseUrl() }),
+      );
+      const raw = await authApi.authControllerVerifyDeviceRaw({
+        verifyLoginDeviceDto: {
+          email,
+          code,
+          verificationId,
+          deviceId: getDeviceId(),
+          deviceLabel: 'Portal web',
+        },
+      });
+      const data = (await readJson(raw.raw)) as {
+        accessToken?: string;
+        user?: { email?: string };
+      };
+      if (!data.accessToken) throw new Error('Token não retornado');
+      setAccessToken(data.accessToken);
+      setTokenState(data.accessToken);
+      const em = data.user?.email ?? email;
+      setStoredUserEmail(em);
+      setUser({ email: em });
+      await queryClient.invalidateQueries({ queryKey: qk.stores });
+    },
+    [queryClient],
+  );
 
   const logout = useCallback(async () => {
+    const token = getAccessToken();
     try {
-      await authApi.logout();
+      if (token) {
+        const authApi = new AuthApi(
+          createOpenApiConfiguration(() => token),
+        );
+        await authApi.authControllerLogout({
+          logoutDto: { deviceId: getDeviceId() },
+        });
+      }
     } catch {
-      // ignore
+      /* ignore */
     }
     setAccessToken(null);
-    localStorage.removeItem("user_email");
-    localStorage.removeItem("current_store_id");
+    setTokenState(null);
+    setStoredUserEmail(null);
     setUser(null);
-    setStores([]);
-    setCurrentStore(null);
-  }, []);
+    setCurrentStoreId(null);
+    try {
+      localStorage.removeItem(CURRENT_STORE_KEY);
+    } catch {
+      /* ignore */
+    }
+    queryClient.removeQueries();
+  }, [queryClient]);
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: !!user,
+        isAuthenticated: !!user && !!accessToken,
         isLoading,
+        accessToken,
         currentStore,
         stores,
+        storesLoading: storesQuery.isFetching,
         login,
         verifyDevice,
         logout,
-        setCurrentStore,
+        setCurrentStore: handleSetCurrentStore,
         refreshStores,
       }}
     >
@@ -117,6 +254,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
