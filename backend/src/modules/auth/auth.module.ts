@@ -5,6 +5,7 @@ import { MailerModule } from '@nestjs-modules/mailer';
 import type { SignOptions } from 'jsonwebtoken';
 import { PassportModule } from '@nestjs/passport';
 import { CartModule } from '../cart/cart.module';
+import { StoresModule } from '../stores/stores.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
@@ -13,6 +14,7 @@ import { LoginMailerService } from './login-mailer.service';
 @Module({
   imports: [
     CartModule,
+    StoresModule,
     MailerModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => ({

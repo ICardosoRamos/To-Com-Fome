@@ -20,6 +20,9 @@ import {
 } from '@/api/tokens';
 import type { StoreDetail, StoreListItem } from '@/api/types';
 import { getDeviceId } from '@/lib/device-id';
+import { getRolesFromPayload } from '@/lib/jwt-payload';
+import { DEVICE_LABEL_PORTAL_WEB } from '@/lib/brand';
+import { isPortalAllowedRoles } from '@/lib/portal-roles';
 import {
   useStoreDetailQuery,
   useStoresListQuery,
@@ -30,10 +33,12 @@ const CURRENT_STORE_KEY = 'current_store_id';
 
 interface User {
   email: string;
+  roles: string[];
 }
 
-type LoginResult =
+export type LoginResult =
   | { requiresDeviceVerification: true; verificationId: string }
+  | { forbiddenPortalRole: true }
   | Record<string, never>;
 
 interface AuthContextValue {
@@ -49,7 +54,12 @@ interface AuthContextValue {
     code: string,
     email: string,
     verificationId: string,
-  ) => Promise<void>;
+  ) => Promise<LoginResult>;
+  applyPortalSession: (
+    accessToken: string,
+    email: string,
+    roles: string[],
+  ) => void;
   logout: () => Promise<void>;
   setCurrentStore: (store: StoreListItem | StoreDetail) => void;
   refreshStores: () => Promise<void>;
@@ -65,16 +75,29 @@ function readCurrentStoreId(): string | null {
   }
 }
 
+function initialUserFromStorage(): User | null {
+  const token = getAccessToken();
+  if (!token) return null;
+  const roles = getRolesFromPayload(token);
+  if (!roles || !isPortalAllowedRoles(roles)) return null;
+  const email = getStoredUserEmail();
+  return { email: email ?? '', roles };
+}
+
+function initialTokenFromStorage(): string | null {
+  const token = getAccessToken();
+  if (!token) return null;
+  const roles = getRolesFromPayload(token);
+  if (!roles || !isPortalAllowedRoles(roles)) return null;
+  return token;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const [accessToken, setTokenState] = useState<string | null>(() =>
-    getAccessToken(),
+  const [accessToken, setTokenState] = useState<string | null>(
+    initialTokenFromStorage,
   );
-  const [user, setUser] = useState<User | null>(() => {
-    if (!getAccessToken()) return null;
-    const email = getStoredUserEmail();
-    return email ? { email } : null;
-  });
+  const [user, setUser] = useState<User | null>(initialUserFromStorage);
   const [hydrated, setHydrated] = useState(false);
   const [currentStoreId, setCurrentStoreId] = useState<string | null>(() =>
     readCurrentStoreId(),
@@ -90,10 +113,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
   }, []);
 
+  /** Remove sessão inválida para o portal (ex.: só cliente). */
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token) return;
+    const roles = getRolesFromPayload(token);
+    if (!roles || !isPortalAllowedRoles(roles)) {
+      setAccessToken(null);
+      setTokenState(null);
+      setStoredUserEmail(null);
+      setUser(null);
+      setCurrentStoreId(null);
+      try {
+        localStorage.removeItem(CURRENT_STORE_KEY);
+      } catch {
+        /* ignore */
+      }
+      queryClient.removeQueries();
+    }
+  }, [queryClient]);
+
   const stores = storesQuery.data ?? [];
 
   useEffect(() => {
-    if (!storesQuery.data?.length) return;
+    if (storesQuery.data === undefined) return;
+    if (storesQuery.data.length === 0) {
+      if (currentStoreId !== null) {
+        setCurrentStoreId(null);
+        try {
+          localStorage.removeItem(CURRENT_STORE_KEY);
+        } catch {
+          /* ignore */
+        }
+      }
+      return;
+    }
     const ids = new Set(storesQuery.data.map((s) => s.id));
     if (!currentStoreId || !ids.has(currentStoreId)) {
       const next = storesQuery.data[0].id;
@@ -132,6 +186,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [queryClient, currentStoreId]);
 
+  const applyPortalSession = useCallback(
+    (newToken: string, email: string, roles: string[]) => {
+      if (!isPortalAllowedRoles(roles)) return;
+      setAccessToken(newToken);
+      setTokenState(newToken);
+      setStoredUserEmail(email);
+      setUser({ email, roles });
+      void queryClient.invalidateQueries({ queryKey: qk.stores });
+    },
+    [queryClient],
+  );
+
   const login = useCallback(
     async (email: string, password: string): Promise<LoginResult> => {
       const authApi = new AuthApi(
@@ -142,14 +208,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email,
           password,
           deviceId: getDeviceId(),
-          deviceLabel: 'Portal web',
+          deviceLabel: DEVICE_LABEL_PORTAL_WEB,
         },
       });
       const data = (await readJson(raw.raw)) as {
         accessToken?: string;
         requiresDeviceVerification?: boolean;
         verificationId?: string;
-        user?: { email?: string };
+        user?: { email?: string; roles?: string[]; role?: string };
       };
 
       if (data.requiresDeviceVerification && data.verificationId) {
@@ -160,11 +226,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (data.accessToken) {
+        const rolesFromUser = data.user?.roles;
+        const legacyRole = data.user?.role;
+        const roles =
+          rolesFromUser?.length
+            ? rolesFromUser
+            : legacyRole
+              ? [legacyRole]
+              : getRolesFromPayload(data.accessToken);
+        if (!roles || !isPortalAllowedRoles(roles)) {
+          return { forbiddenPortalRole: true };
+        }
         setAccessToken(data.accessToken);
         setTokenState(data.accessToken);
         const em = data.user?.email ?? email;
         setStoredUserEmail(em);
-        setUser({ email: em });
+        setUser({ email: em, roles });
         await queryClient.invalidateQueries({ queryKey: qk.stores });
         return {};
       }
@@ -175,7 +252,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const verifyDevice = useCallback(
-    async (code: string, email: string, verificationId: string) => {
+    async (
+      code: string,
+      email: string,
+      verificationId: string,
+    ): Promise<LoginResult> => {
       const authApi = new AuthApi(
         new Configuration({ basePath: getApiBaseUrl() }),
       );
@@ -185,20 +266,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           code,
           verificationId,
           deviceId: getDeviceId(),
-          deviceLabel: 'Portal web',
+          deviceLabel: DEVICE_LABEL_PORTAL_WEB,
         },
       });
       const data = (await readJson(raw.raw)) as {
         accessToken?: string;
-        user?: { email?: string };
+        user?: { email?: string; roles?: string[]; role?: string };
       };
       if (!data.accessToken) throw new Error('Token não retornado');
+      const rolesFromUser = data.user?.roles;
+      const legacyRole = data.user?.role;
+      const roles =
+        rolesFromUser?.length
+          ? rolesFromUser
+          : legacyRole
+            ? [legacyRole]
+            : getRolesFromPayload(data.accessToken);
+      if (!roles || !isPortalAllowedRoles(roles)) {
+        return { forbiddenPortalRole: true };
+      }
       setAccessToken(data.accessToken);
       setTokenState(data.accessToken);
       const em = data.user?.email ?? email;
       setStoredUserEmail(em);
-      setUser({ email: em });
+      setUser({ email: em, roles });
       await queryClient.invalidateQueries({ queryKey: qk.stores });
+      return {};
     },
     [queryClient],
   );
@@ -242,6 +335,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         storesLoading: storesQuery.isFetching,
         login,
         verifyDevice,
+        applyPortalSession,
         logout,
         setCurrentStore: handleSetCurrentStore,
         refreshStores,

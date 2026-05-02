@@ -1,5 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsUUID, Max, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, IsUUID, Max, Min, ValidateNested } from 'class-validator';
+import { MenuLineSelectionsDto } from '../../menu/dto/menu-line-selections.dto';
 
 export class UpsertCartItemDto {
   @ApiProperty({
@@ -19,4 +21,13 @@ export class UpsertCartItemDto {
   @Min(1)
   @Max(99)
   quantity!: number;
+
+  @ApiPropertyOptional({
+    description: 'Montagem do item (mesmo formato do pedido).',
+    type: MenuLineSelectionsDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MenuLineSelectionsDto)
+  selections?: MenuLineSelectionsDto;
 }

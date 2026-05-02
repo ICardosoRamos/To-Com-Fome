@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { RegisterDto } from './dto/register.dto';
+import { RegisterStoreDto } from './dto/register-store.dto';
 import { VerifyLoginDeviceDto } from './dto/verify-login-device.dto';
 
 @ApiTags('Auth')
@@ -25,6 +26,13 @@ export class AuthController {
   @ApiBody({ type: LoginDto })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Public()
+  @Post('register-store')
+  @ApiBody({ type: RegisterStoreDto })
+  registerStore(@Body() dto: RegisterStoreDto) {
+    return this.auth.registerStore(dto);
   }
 
   @Public()

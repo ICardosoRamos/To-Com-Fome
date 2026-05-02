@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,22 +11,22 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  UtensilsCrossed,
-  Mail,
-  Lock,
-  Loader2,
-  ShieldCheck,
-} from 'lucide-react';
+import { Mail, Lock, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { getApiErrorMessage } from '@/api/json';
+import { BrandHero } from '@/components/layout/BrandHero';
+import {
+  APP_COURIER_NAME,
+  APP_DELIVERY_NAME,
+  PORTAL_PRODUCT_NAME,
+} from '@/lib/brand';
 
 export default function LoginPage() {
   const { login, verifyDevice } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('cliente@seed.tocomfome.local');
+  const [password, setPassword] = useState('SenhaInicial123!');
   const [isLoading, setIsLoading] = useState(false);
   const [showDeviceVerification, setShowDeviceVerification] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
@@ -37,11 +37,19 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const result = await login(email, password);
-      if (result.requiresDeviceVerification && result.verificationId) {
+      if (
+        'requiresDeviceVerification' in result &&
+        result.requiresDeviceVerification &&
+        result.verificationId
+      ) {
         setVerificationId(result.verificationId);
         setShowDeviceVerification(true);
         toast.info(
           'Verificação de dispositivo necessária. Verifique seu e-mail.',
+        );
+      } else if ('forbiddenPortalRole' in result && result.forbiddenPortalRole) {
+        toast.error(
+          `O ${PORTAL_PRODUCT_NAME} é só para donos e equipe. Se você usa o app ${APP_DELIVERY_NAME} ou o ${APP_COURIER_NAME}, use a opção abaixo para cadastrar sua loja com o mesmo e-mail.`,
         );
       } else {
         toast.success('Login realizado com sucesso!');
@@ -62,7 +70,19 @@ export default function LoginPage() {
     }
     setIsLoading(true);
     try {
-      await verifyDevice(verificationCode, email, verificationId);
+      const result = await verifyDevice(
+        verificationCode,
+        email,
+        verificationId,
+      );
+      if ('forbiddenPortalRole' in result && result.forbiddenPortalRole) {
+        toast.error(
+          `O ${PORTAL_PRODUCT_NAME} é só para donos e equipe. Cadastre sua loja com o mesmo e-mail na página indicada abaixo.`,
+        );
+        setShowDeviceVerification(false);
+        setVerificationId(null);
+        return;
+      }
       toast.success('Dispositivo verificado com sucesso!');
       navigate('/');
     } catch (error: unknown) {
@@ -75,18 +95,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md animate-fade-in">
-        {/* Logo */}
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center shadow-primary mb-4">
-            <UtensilsCrossed className="w-8 h-8 text-primary-foreground" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground">
-            Portal do Restaurante
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Gerencie seu estabelecimento
-          </p>
-        </div>
+        <BrandHero />
 
         <Card className="shadow-card-hover border-border">
           <CardHeader className="text-center">
@@ -139,6 +148,20 @@ export default function LoginPage() {
                     'Entrar'
                   )}
                 </Button>
+                <div className="text-center text-sm text-muted-foreground pt-2 space-y-2">
+                  <p>
+                    <Button variant="link" className="h-auto p-0" asChild>
+                      <Link to="/register">Criar conta para restaurante</Link>
+                    </Button>
+                  </p>
+                  <p>
+                    Já usa o app {APP_DELIVERY_NAME} ou o {APP_COURIER_NAME} e quer
+                    abrir sua loja?{' '}
+                    <Button variant="link" className="h-auto p-0" asChild>
+                      <Link to="/store/register">Cadastrar loja com o mesmo e-mail</Link>
+                    </Button>
+                  </p>
+                </div>
               </form>
             ) : (
               <form onSubmit={handleVerifyDevice} className="space-y-4">

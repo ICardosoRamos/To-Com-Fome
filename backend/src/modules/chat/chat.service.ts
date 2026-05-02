@@ -15,7 +15,7 @@ export class ChatService {
     return this.prisma.chatMessage.findMany({
       where: { orderId },
       orderBy: { createdAt: 'asc' },
-      include: { author: { select: { id: true, fullName: true, role: true } } },
+      include: { author: { select: { id: true, fullName: true, roles: true } } },
     });
   }
 
@@ -31,7 +31,7 @@ export class ChatService {
         authorId: user.id,
         body: dto.body,
       },
-      include: { author: { select: { id: true, fullName: true, role: true } } },
+      include: { author: { select: { id: true, fullName: true, roles: true } } },
     });
   }
 }

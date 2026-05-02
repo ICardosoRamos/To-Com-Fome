@@ -12,7 +12,7 @@ export class CourierSessionsController {
 
   @Get('current')
   current(@CurrentUser() user: Express.User) {
-    return this.sessions.current(user.id, user.role);
+    return this.sessions.current(user.id, user.roles);
   }
 
   @Post()
@@ -21,11 +21,11 @@ export class CourierSessionsController {
     @CurrentUser() user: Express.User,
     @Body() dto: StartCourierSessionDto,
   ) {
-    return this.sessions.startSession(user.id, user.role, dto);
+    return this.sessions.startSession(user.id, user.roles, dto);
   }
 
   @Post('end')
   end(@CurrentUser() user: Express.User) {
-    return this.sessions.endCurrent(user.id, user.role);
+    return this.sessions.endCurrent(user.id, user.roles);
   }
 }

@@ -49,6 +49,12 @@ export interface CreateMenuItemDto {
      * @memberof CreateMenuItemDto
      */
     isAvailable?: boolean;
+    /**
+     * Se false, o item não aparece no cardápio público (sub-itens / sabores).
+     * @type {boolean}
+     * @memberof CreateMenuItemDto
+     */
+    listedInMenu?: boolean;
 }
 
 /**
@@ -75,6 +81,7 @@ export function CreateMenuItemDtoFromJSONTyped(json: any, ignoreDiscriminator: b
         'description': json['description'] == null ? undefined : json['description'],
         'price': json['price'],
         'isAvailable': json['isAvailable'] == null ? undefined : json['isAvailable'],
+        'listedInMenu': json['listedInMenu'] == null ? undefined : json['listedInMenu'],
     };
 }
 
@@ -89,6 +96,7 @@ export function CreateMenuItemDtoToJSON(value?: CreateMenuItemDto | null): any {
         'description': value['description'],
         'price': value['price'],
         'isAvailable': value['isAvailable'],
+        'listedInMenu': value['listedInMenu'],
     };
 }
 

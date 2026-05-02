@@ -37,13 +37,13 @@ export class OrdersController {
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @CurrentUser() user: Express.User,
   ) {
-    return this.orders.listForStore(storeId, user.id, user.role);
+    return this.orders.listForStore(storeId, user.id, user.roles);
   }
 
   @Post()
   @ApiBody({ type: CreateOrderDto })
   create(@CurrentUser() user: Express.User, @Body() dto: CreateOrderDto) {
-    return this.orders.create(user.id, user.role, dto);
+    return this.orders.create(user.id, user.roles, dto);
   }
 
   @Get(':id')
@@ -122,7 +122,7 @@ export class OrdersController {
     return this.orders.updateCourierDeliveryStatus(
       id,
       user.id,
-      user.role,
+      user.roles,
       dto.status,
     );
   }

@@ -13,6 +13,6 @@ export class CourierController {
   @Post('orders/scan')
   @ApiBody({ type: ScanOrderDto })
   scan(@CurrentUser() user: Express.User, @Body() dto: ScanOrderDto) {
-    return this.orders.scan(user.id, user.role, dto);
+    return this.orders.scan(user.id, user.roles, dto);
   }
 }

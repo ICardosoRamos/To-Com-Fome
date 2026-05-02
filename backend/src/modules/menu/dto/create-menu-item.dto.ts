@@ -63,4 +63,14 @@ export class CreateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   isAvailable?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Se false, o item não aparece no cardápio listado ao cliente (útil para sub-itens / sabores).',
+    default: true,
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  listedInMenu?: boolean;
 }

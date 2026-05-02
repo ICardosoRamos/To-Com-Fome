@@ -1,23 +1,16 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { BRAND_NAME, PORTAL_PRODUCT_NAME } from '@/lib/brand';
 
-// IMPORTANT: Fully REPLACE this with your own code
-const PlaceholderIndex = () => {
-  // PLACEHOLDER: Replace this entire return statement with the user's app.
-  // The inline background color is intentionally not part of the design system.
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: '#fcfbf8' }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="/placeholder.svg"
-        alt="Your app will live here!"
-      />
+/** Página reservada — o app redireciona `/` para `/menu`. Mantida para referência. */
+const Index = () => (
+  <div className="flex min-h-screen items-center justify-center bg-background p-6">
+    <div className="text-center max-w-md space-y-2 animate-fade-in">
+      <p className="text-sm font-semibold text-primary">{BRAND_NAME}</p>
+      <h1 className="text-xl font-bold text-foreground">{PORTAL_PRODUCT_NAME}</h1>
+      <p className="text-sm text-muted-foreground">
+        Use as rotas do aplicativo (ex.: /menu) para navegar.
+      </p>
     </div>
-  );
-};
-
-const Index = PlaceholderIndex;
+  </div>
+);
 
 export default Index;

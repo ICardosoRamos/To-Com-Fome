@@ -30,7 +30,7 @@ export interface CartControllerCheckoutRequest {
 }
 
 export interface CartControllerRemoveItemRequest {
-    menuItemId: string;
+    cartItemId: string;
 }
 
 export interface CartControllerUpsertItemRequest {
@@ -83,7 +83,7 @@ export interface CartApiInterface {
 
     /**
      * 
-     * @param {string} menuItemId ID do item do cardapio
+     * @param {string} cartItemId ID da linha no carrinho
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof CartApiInterface
@@ -220,10 +220,10 @@ export class CartApi extends runtime.BaseAPI implements CartApiInterface {
     /**
      */
     async cartControllerRemoveItemRaw(requestParameters: CartControllerRemoveItemRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
-        if (requestParameters['menuItemId'] == null) {
+        if (requestParameters['cartItemId'] == null) {
             throw new runtime.RequiredError(
-                'menuItemId',
-                'Required parameter "menuItemId" was null or undefined when calling cartControllerRemoveItem().'
+                'cartItemId',
+                'Required parameter "cartItemId" was null or undefined when calling cartControllerRemoveItem().'
             );
         }
 
@@ -240,7 +240,7 @@ export class CartApi extends runtime.BaseAPI implements CartApiInterface {
             }
         }
         const response = await this.request({
-            path: `/api/v1/cart/items/{menuItemId}`.replace(`{${"menuItemId"}}`, encodeURIComponent(String(requestParameters['menuItemId']))),
+            path: `/api/v1/cart/items/{cartItemId}`.replace(`{${"cartItemId"}}`, encodeURIComponent(String(requestParameters['cartItemId']))),
             method: 'DELETE',
             headers: headerParameters,
             query: queryParameters,

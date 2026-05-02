@@ -31,6 +31,12 @@ export interface UpsertCartItemDto {
      * @memberof UpsertCartItemDto
      */
     quantity: number;
+    /**
+     * Montagem do item (grupos/opções aninhadas), opcional
+     * @type {object}
+     * @memberof UpsertCartItemDto
+     */
+    selections?: object;
 }
 
 /**
@@ -54,6 +60,7 @@ export function UpsertCartItemDtoFromJSONTyped(json: any, ignoreDiscriminator: b
         
         'menuItemId': json['menuItemId'],
         'quantity': json['quantity'],
+        'selections': json['selections'] == null ? undefined : json['selections'],
     };
 }
 
@@ -65,6 +72,7 @@ export function UpsertCartItemDtoToJSON(value?: UpsertCartItemDto | null): any {
         
         'menuItemId': value['menuItemId'],
         'quantity': value['quantity'],
+        'selections': value['selections'],
     };
 }
 

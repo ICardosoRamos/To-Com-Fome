@@ -5,6 +5,7 @@ import { createOpenApiConfiguration } from '@/api/openapi-configuration';
 import { getAccessToken } from '@/api/tokens';
 import { readJson } from '@/api/json';
 import { patchStoreJson } from '@/api/stores-http';
+import { fetchStoresMine } from '@/api/stores-mine';
 import type { StoreDetail, StoreListItem } from '@/api/types';
 import { qk } from '@/hooks/api/query-keys';
 
@@ -16,10 +17,7 @@ export function useStoresListQuery(enabled: boolean) {
   return useQuery({
     queryKey: qk.stores,
     enabled,
-    queryFn: async () => {
-      const raw = await storesApi().storesControllerListRaw();
-      return readJson<StoreListItem[]>(raw.raw);
-    },
+    queryFn: () => fetchStoresMine(),
   });
 }
 

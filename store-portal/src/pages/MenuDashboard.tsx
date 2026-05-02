@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,11 +30,18 @@ import {
   Trash2,
   Loader2,
   FolderPlus,
-  UtensilsCrossed,
   Package,
+  Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CategoryRow, MenuItemRow } from '@/api/types';
+import {
+  createModifierGroupApi,
+  createModifierOptionApi,
+  deleteModifierGroupApi,
+  deleteModifierOptionApi,
+  updateModifierOptionNestedApi,
+} from '@/api/menu-modifiers';
 import {
   useMenuCategoriesQuery,
   useMenuItemsQuery,
@@ -43,7 +52,10 @@ import {
   useUpdateMenuItemMutation,
   useDeleteMenuItemMutation,
 } from '@/hooks/api/useMenu';
+import { qk } from '@/hooks/api/query-keys';
 import { getApiErrorMessage } from '@/api/json';
+import { APP_DELIVERY_NAME } from '@/lib/brand';
+import { BrandLogo } from '@/components/layout/BrandLogo';
 
 function parsePrice(p: number | string): number {
   if (typeof p === 'string') return parseFloat(p);
@@ -63,6 +75,7 @@ type ItemFormState = {
   price: number;
   categoryId: string;
   isAvailable: boolean;
+  listedInMenu: boolean;
 };
 
 const emptyItemForm = (): ItemFormState => ({
@@ -71,11 +84,18 @@ const emptyItemForm = (): ItemFormState => ({
   price: 0,
   categoryId: '',
   isAvailable: true,
+  listedInMenu: true,
 });
 
 export default function MenuDashboard() {
-  const { currentStore } = useAuth();
+  const { currentStore, storesLoading, user } = useAuth();
   const storeId = currentStore?.id ?? '';
+  const qc = useQueryClient();
+  const bumpMenuItems = useCallback(() => {
+    if (storeId) {
+      void qc.invalidateQueries({ queryKey: qk.menuItems(storeId) });
+    }
+  }, [qc, storeId]);
 
   const categoriesQ = useMenuCategoriesQuery(storeId, !!storeId);
   const itemsQ = useMenuItemsQuery(storeId, !!storeId);
@@ -102,9 +122,21 @@ export default function MenuDashboard() {
   const [editingItem, setEditingItem] = useState<MenuItemRow | null>(null);
   const [itemForm, setItemForm] = useState<ItemFormState>(emptyItemForm);
 
+  const [modItem, setModItem] = useState<MenuItemRow | null>(null);
+  const [modDialogOpen, setModDialogOpen] = useState(false);
+  const [gName, setGName] = useState('');
+  const [gMin, setGMin] = useState(0);
+  const [gMax, setGMax] = useState('');
+
   useEffect(() => {
     if (!itemDialogOpen) setEditingItem(null);
   }, [itemDialogOpen]);
+
+  useEffect(() => {
+    if (!modItem || !modDialogOpen) return;
+    const fresh = items.find((i) => i.id === modItem.id);
+    if (fresh) setModItem(fresh);
+  }, [items, modItem?.id, modDialogOpen]);
 
   const openNewCategory = () => {
     setEditingCategory(null);
@@ -163,8 +195,17 @@ export default function MenuDashboard() {
       price: parsePrice(item.price),
       categoryId: item.categoryId ?? '',
       isAvailable: item.isAvailable,
+      listedInMenu: item.listedInMenu !== false,
     });
     setItemDialogOpen(true);
+  };
+
+  const openModifiers = (item: MenuItemRow) => {
+    setModItem(item);
+    setGName('');
+    setGMin(0);
+    setGMax('');
+    setModDialogOpen(true);
   };
 
   const saveItem = async () => {
@@ -178,6 +219,7 @@ export default function MenuDashboard() {
             price: itemForm.price,
             categoryId: itemForm.categoryId || undefined,
             isAvailable: itemForm.isAvailable,
+            listedInMenu: itemForm.listedInMenu,
           },
         });
         toast.success('Item atualizado!');
@@ -188,6 +230,7 @@ export default function MenuDashboard() {
           price: itemForm.price,
           categoryId: itemForm.categoryId || undefined,
           isAvailable: itemForm.isAvailable,
+          listedInMenu: itemForm.listedInMenu,
         });
         toast.success('Item criado!');
       }
@@ -217,6 +260,89 @@ export default function MenuDashboard() {
       toast.error(await getApiErrorMessage(error));
     }
   };
+
+  const addModifierGroup = async () => {
+    if (!modItem || !gName.trim()) {
+      toast.error('Informe o nome do grupo.');
+      return;
+    }
+    let maxN: number | undefined;
+    if (gMax.trim() !== '') {
+      maxN = parseInt(gMax, 10);
+      if (Number.isNaN(maxN) || maxN < 1) {
+        toast.error('Máximo inválido (deixe vazio para ilimitado).');
+        return;
+      }
+    }
+    try {
+      await createModifierGroupApi(storeId, modItem.id, {
+        name: gName.trim(),
+        minSelect: gMin,
+        maxSelect: maxN,
+      });
+      toast.success('Grupo criado.');
+      setGName('');
+      setGMin(0);
+      setGMax('');
+      bumpMenuItems();
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao criar grupo.');
+    }
+  };
+
+  if (storesLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[40vh] gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">Carregando lojas…</p>
+      </div>
+    );
+  }
+
+  if (!currentStore) {
+    if (user?.roles.includes('STORE_STAFF')) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[40vh] text-center max-w-md mx-auto gap-4 animate-fade-in">
+          <BrandLogo
+            muted
+            size="md"
+            className="h-14 w-14 min-h-14 min-w-14 shadow-none"
+          />
+          <div>
+            <h2 className="text-xl font-semibold text-foreground mb-2">
+              Nenhuma loja vinculada a você
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Para cadastrar sua própria loja, o administrador precisa remover
+              seu acesso de funcionário antes. Use o painel da loja em que foi
+              convidado até lá.
+            </p>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[40vh] text-center max-w-md mx-auto gap-4 animate-fade-in">
+        <BrandLogo
+          muted
+          size="md"
+          className="h-14 w-14 min-h-14 min-w-14 shadow-none"
+        />
+        <div>
+          <h2 className="text-xl font-semibold text-foreground mb-2">
+            Nenhuma loja cadastrada
+          </h2>
+          <p className="text-muted-foreground text-sm mb-4">
+            Cadastre seu estabelecimento na página pública de cadastro. Use o
+            mesmo e-mail se já tiver conta no app {APP_DELIVERY_NAME}.
+          </p>
+          <Button asChild>
+            <Link to="/store/register">Ir para cadastro da loja</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (!storeId) {
     return (
@@ -262,7 +388,11 @@ export default function MenuDashboard() {
       {categories.length === 0 ? (
         <Card className="shadow-card">
           <CardContent className="flex flex-col items-center justify-center py-12">
-            <UtensilsCrossed className="h-12 w-12 text-muted-foreground mb-3" />
+            <BrandLogo
+              muted
+              size="sm"
+              className="h-12 w-12 min-h-12 min-w-12 mb-3 shadow-none"
+            />
             <p className="text-muted-foreground">
               Nenhuma categoria ainda. Comece criando uma!
             </p>
@@ -328,6 +458,22 @@ export default function MenuDashboard() {
                                 Indisponível
                               </Badge>
                             )}
+                            {item.listedInMenu === false && (
+                              <Badge
+                                variant="outline"
+                                className="text-xs text-amber-700 dark:text-amber-400"
+                              >
+                                Só montagem
+                              </Badge>
+                            )}
+                            {(item.modifierGroups?.length ?? 0) > 0 && (
+                              <Badge variant="secondary" className="text-xs font-normal">
+                                {item.modifierGroups!.length}{' '}
+                                {item.modifierGroups!.length === 1
+                                  ? 'grupo'
+                                  : 'grupos'}
+                              </Badge>
+                            )}
                           </div>
                           {item.description && (
                             <p className="text-sm text-muted-foreground truncate mt-0.5">
@@ -347,8 +493,17 @@ export default function MenuDashboard() {
                             variant="ghost"
                             size="icon"
                             onClick={() => openEditItem(item)}
+                            title="Editar item"
                           >
                             <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openModifiers(item)}
+                            title="Grupos e sub-itens"
+                          >
+                            <Layers className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -494,6 +649,21 @@ export default function MenuDashboard() {
               />
               <Label>Disponível</Label>
             </div>
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={itemForm.listedInMenu}
+                onCheckedChange={(checked) =>
+                  setItemForm((f) => ({ ...f, listedInMenu: checked }))
+                }
+              />
+              <div className="space-y-0.5">
+                <Label>Aparece no cardápio</Label>
+                <p className="text-xs text-muted-foreground">
+                  Desligue para itens usados só dentro de outros (sabores,
+                  metades, etc.).
+                </p>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setItemDialogOpen(false)}>
@@ -517,6 +687,298 @@ export default function MenuDashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={modDialogOpen}
+        onOpenChange={(open) => {
+          setModDialogOpen(open);
+          if (!open) setModItem(null);
+        }}
+      >
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Montagem: {modItem?.name}</DialogTitle>
+            <DialogDescription>
+              Grupos de escolha (ex.: sabores). Cada opção pode apontar para
+              outro item do cardápio para abrir uma montagem aninhada.
+            </DialogDescription>
+          </DialogHeader>
+
+          {modItem && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-border p-3 space-y-2 bg-muted/20">
+                <p className="text-sm font-medium">Novo grupo</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input
+                    placeholder="Nome (ex.: Sabores)"
+                    value={gName}
+                    onChange={(e) => setGName(e.target.value)}
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    max={99}
+                    placeholder="Mín. escolhas"
+                    value={gMin}
+                    onChange={(e) =>
+                      setGMin(parseInt(e.target.value || '0', 10))
+                    }
+                  />
+                </div>
+                <Input
+                  type="number"
+                  min={1}
+                  max={99}
+                  placeholder="Máximo (vazio = ilimitado)"
+                  value={gMax}
+                  onChange={(e) => setGMax(e.target.value)}
+                />
+                <Button type="button" size="sm" onClick={addModifierGroup}>
+                  Adicionar grupo
+                </Button>
+              </div>
+
+              {(modItem.modifierGroups ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum grupo ainda — item simples até você adicionar opções.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {(modItem.modifierGroups ?? []).map((g) => (
+                    <div
+                      key={g.id}
+                      className="rounded-lg border border-border p-3 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-medium text-sm">{g.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            mín {g.minSelect}
+                            {g.maxSelect != null
+                              ? ` · máx ${g.maxSelect}`
+                              : ' · máx ilimitado'}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive"
+                          onClick={async () => {
+                            if (!confirm(`Excluir grupo "${g.name}"?`)) return;
+                            try {
+                              await deleteModifierGroupApi(
+                                storeId,
+                                modItem.id,
+                                g.id,
+                              );
+                              toast.success('Grupo excluído.');
+                              bumpMenuItems();
+                            } catch (e: unknown) {
+                              toast.error(
+                                e instanceof Error
+                                  ? e.message
+                                  : 'Erro ao excluir.',
+                              );
+                            }
+                          }}
+                        >
+                          Excluir grupo
+                        </Button>
+                      </div>
+                      <div className="divide-y divide-border text-sm">
+                        {g.options.map((opt) => (
+                          <div
+                            key={opt.id}
+                            className="py-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div>
+                              <span className="font-medium">{opt.name}</span>
+                              <span className="text-muted-foreground text-xs ml-2">
+                                +
+                                {formatBrl(parsePrice(opt.priceDelta as number))}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Select
+                                value={opt.nestedMenuItemId ?? '_none'}
+                                onValueChange={async (v) => {
+                                  try {
+                                    await updateModifierOptionNestedApi(
+                                      storeId,
+                                      modItem.id,
+                                      g.id,
+                                      opt.id,
+                                      v === '_none' ? null : v,
+                                    );
+                                    bumpMenuItems();
+                                  } catch (e: unknown) {
+                                    toast.error(
+                                      e instanceof Error
+                                        ? e.message
+                                        : 'Erro ao vincular sub-item.',
+                                    );
+                                  }
+                                }}
+                              >
+                                <SelectTrigger className="w-[200px] h-8 text-xs">
+                                  <SelectValue placeholder="Sub-item" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="_none">
+                                    Sem sub-item
+                                  </SelectItem>
+                                  {items
+                                    .filter((it) => it.id !== modItem.id)
+                                    .map((it) => (
+                                      <SelectItem key={it.id} value={it.id}>
+                                        {it.name}
+                                      </SelectItem>
+                                    ))}
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive"
+                                onClick={async () => {
+                                  if (!confirm(`Excluir opção "${opt.name}"?`))
+                                    return;
+                                  try {
+                                    await deleteModifierOptionApi(
+                                      storeId,
+                                      modItem.id,
+                                      g.id,
+                                      opt.id,
+                                    );
+                                    toast.success('Opção excluída.');
+                                    bumpMenuItems();
+                                  } catch (e: unknown) {
+                                    toast.error(
+                                      e instanceof Error
+                                        ? e.message
+                                        : 'Erro.',
+                                    );
+                                  }
+                                }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <ModifierOptionAddRow
+                        storeId={storeId}
+                        menuItemId={modItem.id}
+                        groupId={g.id}
+                        parentItemId={modItem.id}
+                        items={items}
+                        onDone={bumpMenuItems}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModDialogOpen(false)}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+type ModifierOptionAddRowProps = {
+  storeId: string;
+  menuItemId: string;
+  groupId: string;
+  parentItemId: string;
+  items: MenuItemRow[];
+  onDone: () => void;
+};
+
+function ModifierOptionAddRow({
+  storeId,
+  menuItemId,
+  groupId,
+  parentItemId,
+  items,
+  onDone,
+}: ModifierOptionAddRowProps) {
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('0');
+  const [nest, setNest] = useState('_none');
+
+  const submit = async () => {
+    if (!name.trim()) {
+      toast.error('Nome da opção é obrigatório.');
+      return;
+    }
+    const p = parseFloat(price || '0');
+    if (Number.isNaN(p)) {
+      toast.error('Preço inválido.');
+      return;
+    }
+    try {
+      await createModifierOptionApi(storeId, menuItemId, groupId, {
+        name: name.trim(),
+        priceDelta: p,
+        nestedMenuItemId: nest === '_none' ? undefined : nest,
+      });
+      toast.success('Opção adicionada.');
+      setName('');
+      setPrice('0');
+      setNest('_none');
+      onDone();
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao adicionar.');
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2 pt-2 border-t border-border">
+      <p className="text-xs font-medium text-muted-foreground">Nova opção</p>
+      <div className="flex flex-wrap gap-2 items-end">
+        <Input
+          className="flex-1 min-w-[120px]"
+          placeholder="Nome"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Input
+          type="number"
+          step="0.01"
+          className="w-28"
+          placeholder="R$ extra"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+        />
+        <Select value={nest} onValueChange={setNest}>
+          <SelectTrigger className="w-[200px]">
+            <SelectValue placeholder="Sub-item" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="_none">Sem sub-item</SelectItem>
+            {items
+              .filter((it) => it.id !== parentItemId)
+              .map((it) => (
+                <SelectItem key={it.id} value={it.id}>
+                  {it.name}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        <Button type="button" size="sm" variant="secondary" onClick={submit}>
+          <Plus className="h-4 w-4 mr-1" />
+          Adicionar
+        </Button>
+      </div>
     </div>
   );
 }

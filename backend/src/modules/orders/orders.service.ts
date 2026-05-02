@@ -12,8 +12,10 @@ import {
   Prisma,
   UserRole,
 } from '@prisma/client';
+import { hasRole, hasAnyRole } from '../../common/auth/user-roles';
 import { ACTIVE_ORDER_STATUSES } from '../../common/constants/orders';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MenuSelectionsService } from '../menu/menu-selections.service';
 import { StoresService } from '../stores/stores.service';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -28,6 +30,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stores: StoresService,
+    private readonly menuSelections: MenuSelectionsService,
   ) {}
 
   async listMine(customerId: string) {
@@ -38,8 +41,8 @@ export class OrdersService {
     });
   }
 
-  async listForStore(storeId: string, userId: string, role: UserRole) {
-    await this.stores.assertStoreWriteAccess(storeId, userId, role);
+  async listForStore(storeId: string, userId: string, roles: UserRole[]) {
+    await this.stores.assertStoreWriteAccess(storeId, userId, roles);
     return this.prisma.order.findMany({
       where: { storeId },
       orderBy: { createdAt: 'desc' },
@@ -59,8 +62,8 @@ export class OrdersService {
     return order;
   }
 
-  async create(customerId: string, role: UserRole, dto: CreateOrderDto) {
-    if (role !== UserRole.CUSTOMER) {
+  async create(customerId: string, roles: UserRole[], dto: CreateOrderDto) {
+    if (!hasRole(roles, UserRole.CUSTOMER)) {
       throw new ForbiddenException('Only customers can create orders');
     }
 
@@ -81,10 +84,7 @@ export class OrdersService {
       throw new BadRequestException('Store is not active');
     }
 
-    const itemIds = dto.items.map((i) => i.menuItemId);
-    if (new Set(itemIds).size !== itemIds.length) {
-      throw new BadRequestException('Duplicate items in order');
-    }
+    const itemIds = [...new Set(dto.items.map((i) => i.menuItemId))];
     const menuRows = await this.prisma.menuItem.findMany({
       where: { id: { in: itemIds }, storeId: dto.storeId, isAvailable: true },
     });
@@ -97,15 +97,29 @@ export class OrdersService {
     const lineInputs: Prisma.OrderItemCreateWithoutOrderInput[] = [];
 
     for (const line of dto.items) {
-      const item = byId.get(line.menuItemId)!;
-      const unit = item.price;
-      const lineTotal = unit.mul(line.quantity);
+      const item = byId.get(line.menuItemId);
+      if (!item) {
+        throw new BadRequestException('Invalid or unavailable menu items');
+      }
+      const resolved = await this.menuSelections.resolveSelectionsForLine(
+        dto.storeId,
+        line.menuItemId,
+        line.selections,
+      );
+      const nameSnapshot = resolved.summaryTail
+        ? `${item.name} — ${resolved.summaryTail}`
+        : item.name;
+      const lineTotal = resolved.unitPrice.mul(line.quantity);
       subtotal = subtotal.add(lineTotal);
       lineInputs.push({
         menuItem: { connect: { id: item.id } },
-        nameSnapshot: item.name,
-        unitPrice: unit,
+        nameSnapshot,
+        unitPrice: resolved.unitPrice,
         quantity: line.quantity,
+        optionsJson:
+          resolved.optionsSnapshot === null
+            ? Prisma.JsonNull
+            : (resolved.optionsSnapshot as unknown as Prisma.InputJsonValue),
       });
     }
 
@@ -145,7 +159,7 @@ export class OrdersService {
     dto: UpdateOrderStatusDto,
   ) {
     const order = await this.requireOrder(orderId);
-    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.role);
+    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.roles);
 
     if (
       order.status === OrderStatus.CANCELED ||
@@ -200,7 +214,7 @@ export class OrdersService {
     dto: CancelOrderDto,
   ) {
     const order = await this.requireOrder(orderId);
-    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.role);
+    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.roles);
 
     if (
       order.status === OrderStatus.DELIVERED ||
@@ -227,7 +241,7 @@ export class OrdersService {
 
   async issueAssignmentToken(orderId: string, user: Express.User) {
     const order = await this.requireOrder(orderId);
-    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.role);
+    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.roles);
 
     const allowed: OrderStatus[] = [
       OrderStatus.PAID,
@@ -251,8 +265,8 @@ export class OrdersService {
     });
   }
 
-  async scan(courierUserId: string, role: UserRole, dto: ScanOrderDto) {
-    if (role !== UserRole.COURIER) {
+  async scan(courierUserId: string, roles: UserRole[], dto: ScanOrderDto) {
+    if (!hasRole(roles, UserRole.COURIER)) {
       throw new ForbiddenException('Only couriers can scan orders');
     }
 
@@ -324,10 +338,10 @@ export class OrdersService {
   async updateCourierDeliveryStatus(
     orderId: string,
     courierUserId: string,
-    role: UserRole,
+    roles: UserRole[],
     status: OrderStatus,
   ) {
-    if (role !== UserRole.COURIER) {
+    if (!hasRole(roles, UserRole.COURIER)) {
       throw new ForbiddenException('Only couriers can update delivery');
     }
 
@@ -388,20 +402,26 @@ export class OrdersService {
     },
     user: Express.User,
   ) {
-    if (user.role === UserRole.CUSTOMER && order.customerId === user.id) {
-      return;
-    }
-    if (user.role === UserRole.COURIER && order.assignedCourierId === user.id) {
+    if (hasRole(user.roles, UserRole.CUSTOMER) && order.customerId === user.id) {
       return;
     }
     if (
-      user.role === UserRole.STORE_ADMIN ||
-      user.role === UserRole.STORE_STAFF
+      hasRole(user.roles, UserRole.COURIER) &&
+      order.assignedCourierId === user.id
+    ) {
+      return;
+    }
+    if (
+      hasAnyRole(
+        user.roles,
+        UserRole.STORE_ADMIN,
+        UserRole.STORE_STAFF,
+      )
     ) {
       await this.stores.assertStoreWriteAccess(
         order.storeId,
         user.id,
-        user.role,
+        user.roles,
       );
       return;
     }

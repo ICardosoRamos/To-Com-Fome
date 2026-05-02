@@ -1,14 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { UnauthorizedException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { sameRoles } from '../../common/auth/user-roles';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export type JwtAccessPayload = {
   sub: string;
-  role: UserRole;
+  roles: UserRole[];
   sv: number;
   did: string;
 };
@@ -27,11 +27,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtAccessPayload) {
+    if (!payload.roles?.length) {
+      throw new UnauthorizedException('Invalid session');
+    }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       select: {
         id: true,
-        role: true,
+        roles: true,
         sessionVersion: true,
         trustedDeviceId: true,
       },
@@ -39,7 +42,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user) {
       throw new UnauthorizedException('Invalid session');
     }
-    if (user.role !== payload.role) {
+    if (!sameRoles(user.roles, payload.roles)) {
       throw new UnauthorizedException('Invalid session');
     }
     if (user.sessionVersion !== payload.sv) {
@@ -48,6 +51,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (user.trustedDeviceId && user.trustedDeviceId !== payload.did) {
       throw new UnauthorizedException('Session invalid for this device');
     }
-    return { id: payload.sub, role: payload.role, deviceId: payload.did };
+    return {
+      id: payload.sub,
+      roles: payload.roles,
+      deviceId: payload.did,
+    };
   }
 }

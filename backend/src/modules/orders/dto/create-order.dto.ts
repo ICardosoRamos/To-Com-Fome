@@ -15,6 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMethod } from '@prisma/client';
+import { MenuLineSelectionsDto } from '../../menu/dto/menu-line-selections.dto';
 
 export class CreateOrderItemDto {
   @ApiProperty({
@@ -34,6 +35,16 @@ export class CreateOrderItemDto {
   @Min(1)
   @Max(99)
   quantity!: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Montagem do item (grupos/opções e sub-itens). Omitir para item simples.',
+    type: MenuLineSelectionsDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MenuLineSelectionsDto)
+  selections?: MenuLineSelectionsDto;
 }
 
 export class CreateOrderDto {

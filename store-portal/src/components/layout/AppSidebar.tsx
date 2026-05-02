@@ -1,4 +1,6 @@
-import { UtensilsCrossed, BookOpen, Store, LogOut, Plus, ChevronDown } from "lucide-react";
+import { BookOpen, Store, LogOut, ChevronDown } from "lucide-react";
+import { BRAND_NAME, PORTAL_PRODUCT_NAME } from "@/lib/brand";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NavLink } from "@/components/NavLink";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -47,13 +49,16 @@ export function AppSidebar() {
         {/* Brand */}
         <SidebarGroup>
           <div className="flex items-center gap-3 px-2 py-4">
-            <div className="w-9 h-9 rounded-xl gradient-primary flex items-center justify-center flex-shrink-0">
-              <UtensilsCrossed className="w-5 h-5 text-sidebar-primary-foreground" />
-            </div>
+            <BrandLogo size="sm" className="flex-shrink-0 shadow-none ring-1 ring-sidebar-border" />
             {!collapsed && (
-              <span className="font-bold text-sidebar-foreground text-sm truncate">
-                Portal Restaurante
-              </span>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-bold text-sidebar-foreground text-sm leading-tight truncate">
+                  {BRAND_NAME}
+                </span>
+                <span className="text-[11px] text-sidebar-foreground/70 leading-snug truncate">
+                  {PORTAL_PRODUCT_NAME}
+                </span>
+              </div>
             )}
           </div>
         </SidebarGroup>
@@ -83,10 +88,6 @@ export function AppSidebar() {
                       {store.name}
                     </DropdownMenuItem>
                   ))}
-                  <DropdownMenuItem onClick={() => navigate("/store/register")}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Nova Loja
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </SidebarGroupContent>

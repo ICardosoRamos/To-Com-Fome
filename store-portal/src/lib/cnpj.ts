@@ -63,6 +63,7 @@ export interface CNPJLookupResult {
   cnae_fiscal: number;
   cnae_fiscal_descricao: string;
   cnaes_secundarios: { codigo: number; descricao: string }[];
+  descricao_tipo_de_logradouro?: string;
   logradouro: string;
   numero: string;
   complemento: string;

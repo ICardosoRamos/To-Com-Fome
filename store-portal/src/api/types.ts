@@ -29,6 +29,25 @@ export interface CategoryRow {
   _count?: { menuItems: number };
 }
 
+export interface MenuModifierOptionRow {
+  id: string;
+  groupId: string;
+  name: string;
+  priceDelta: number | string;
+  sortOrder: number;
+  nestedMenuItemId: string | null;
+}
+
+export interface MenuModifierGroupRow {
+  id: string;
+  menuItemId: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number | null;
+  sortOrder: number;
+  options: MenuModifierOptionRow[];
+}
+
 export interface MenuItemRow {
   id: string;
   storeId?: string;
@@ -37,4 +56,6 @@ export interface MenuItemRow {
   description?: string | null;
   price: number | string;
   isAvailable: boolean;
+  listedInMenu?: boolean;
+  modifierGroups?: MenuModifierGroupRow[];
 }

@@ -24,6 +24,11 @@ export class StoresController {
     return this.stores.listPublic();
   }
 
+  @Get('mine')
+  listMine(@CurrentUser() user: Express.User) {
+    return this.stores.listMine(user.id, user.roles);
+  }
+
   @Get(':id')
   @ApiParam({
     name: 'id',
@@ -38,7 +43,7 @@ export class StoresController {
   @Post()
   @ApiBody({ type: CreateStoreDto })
   create(@CurrentUser() user: Express.User, @Body() dto: CreateStoreDto) {
-    return this.stores.create(user.id, user.role, dto);
+    return this.stores.create(user.id, user.roles, dto);
   }
 
   @Patch(':id')
@@ -54,6 +59,6 @@ export class StoresController {
     @CurrentUser() user: Express.User,
     @Body() dto: UpdateStoreDto,
   ) {
-    return this.stores.update(id, user.id, user.role, dto);
+    return this.stores.update(id, user.id, user.roles, dto);
   }
 }

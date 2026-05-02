@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/contexts/AuthContext';
 import MainLayout from '@/components/layout/MainLayout';
 import LoginPage from '@/pages/Login';
+import RegisterPage from '@/pages/Register';
 import StoreRegisterPage from '@/pages/StoreRegister';
 import MenuDashboard from '@/pages/MenuDashboard';
 import StorePage from '@/pages/StorePage';
@@ -22,11 +23,12 @@ const App = () => (
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/store/register" element={<StoreRegisterPage />} />
             <Route element={<MainLayout />}>
               <Route path="/" element={<Navigate to="/menu" replace />} />
               <Route path="/menu" element={<MenuDashboard />} />
               <Route path="/store" element={<StorePage />} />
-              <Route path="/store/register" element={<StoreRegisterPage />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

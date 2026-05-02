@@ -11,11 +11,14 @@ import * as bcrypt from 'bcrypt';
 import { LoginVerificationPurpose, UserRole } from '@prisma/client';
 import { createHash, randomInt } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
+import { hasRole, isOnlyCustomer } from '../../common/auth/user-roles';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CartService } from '../cart/cart.service';
 import { LoginDto } from './dto/login.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { RegisterDto } from './dto/register.dto';
+import { RegisterStoreDto } from './dto/register-store.dto';
+import { StoresService } from '../stores/stores.service';
 import { VerifyLoginDeviceDto } from './dto/verify-login-device.dto';
 import { JwtAccessPayload } from './jwt.strategy';
 import { LoginMailerService } from './login-mailer.service';
@@ -31,7 +34,81 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly mailer: LoginMailerService,
     private readonly cart: CartService,
+    private readonly stores: StoresService,
   ) {}
+
+  /**
+   * Cadastro de loja: confirma e-mail/senha, promove para STORE_ADMIN e,
+   * se for COURIER, encerra esse papel/trabalho anterior antes de criar a loja.
+   */
+  async registerStore(dto: RegisterStoreDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.toLowerCase() },
+    });
+
+    if (!user) {
+      throw new NotFoundException(
+        'Nenhuma conta com este e-mail. Crie uma conta de restaurante ou cadastre-se no app antes de cadastrar a loja.',
+      );
+    }
+
+    const ok = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!ok) {
+      throw new UnauthorizedException('Senha incorreta.');
+    }
+
+    if (hasRole(user.roles as UserRole[], UserRole.STORE_STAFF)) {
+      throw new ForbiddenException(
+        'Você está cadastrado como funcionário de um restaurante neste sistema. Para abrir o seu próprio estabelecimento, o administrador da loja em que você trabalha precisa remover seu acesso de equipe no painel. Depois disso, você poderá cadastrar sua loja aqui usando o mesmo e-mail e senha. Enquanto for funcionário, não é possível ser dono de outra loja.',
+      );
+    }
+
+    const currentRoles = user.roles as UserRole[];
+    const wasCourier = hasRole(currentRoles, UserRole.COURIER);
+
+    // Nova regra de negócio:
+    // ao abrir loja, o usuário deixa de atuar como motoboy do trabalho anterior.
+    let nextRoles = currentRoles.filter((r) => r !== UserRole.COURIER);
+    if (!hasRole(nextRoles, UserRole.STORE_ADMIN)) {
+      nextRoles = [...nextRoles, UserRole.STORE_ADMIN];
+    }
+
+    if (!hasRole(nextRoles, UserRole.STORE_ADMIN)) {
+      throw new ForbiddenException(
+        'Não é possível cadastrar loja com este tipo de conta.',
+      );
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { roles: nextRoles },
+    });
+
+    if (wasCourier) {
+      await this.prisma.courierSession.updateMany({
+        where: { courierId: user.id, endedAt: null },
+        data: { endedAt: new Date() },
+      });
+    }
+
+    const store = await this.stores.create(user.id, nextRoles, dto.store);
+
+    const accessToken = await this.issueSessionToken(user.id, {
+      deviceId: dto.deviceId,
+      deviceLabel: dto.deviceLabel ?? 'Portal web — cadastro de loja',
+    });
+
+    return {
+      store,
+      accessToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        roles: nextRoles,
+        fullName: user.fullName,
+      },
+    };
+  }
 
   async register(dto: RegisterDto) {
     const existing = await this.prisma.user.findUnique({
@@ -50,12 +127,12 @@ export class AuthService {
         passwordHash,
         fullName: dto.fullName,
         phone: dto.phone,
-        role,
+        roles: [role],
       },
       select: {
         id: true,
         email: true,
-        role: true,
+        roles: true,
         fullName: true,
         createdAt: true,
       },
@@ -67,7 +144,7 @@ export class AuthService {
       });
     }
 
-    const accessToken = await this.issueSessionToken(user.id, user.role, {
+    const accessToken = await this.issueSessionToken(user.id, {
       deviceId: `bootstrap:${user.id}`,
       deviceLabel: 'bootstrap-device',
     });
@@ -87,13 +164,24 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    if (user.role !== UserRole.CUSTOMER) {
-      const accessToken = await this.issueSessionToken(user.id, user.role, dto);
+    if (hasRole(user.roles as UserRole[], UserRole.STORE_ADMIN)) {
+      const ownedStoresCount = await this.prisma.store.count({
+        where: { ownerId: user.id },
+      });
+      if (ownedStoresCount === 0) {
+        throw new ForbiddenException(
+          'Esta conta já tem perfil de dono, mas ainda não possui loja cadastrada. Cadastre sua loja com este mesmo e-mail no fluxo de cadastro de loja para concluir a ativação.',
+        );
+      }
+    }
+
+    if (!isOnlyCustomer(user.roles as UserRole[])) {
+      const accessToken = await this.issueSessionToken(user.id, dto);
       return {
         user: {
           id: user.id,
           email: user.email,
-          role: user.role,
+          roles: user.roles as UserRole[],
           fullName: user.fullName,
         },
         accessToken,
@@ -101,12 +189,12 @@ export class AuthService {
     }
 
     if (!user.trustedDeviceId || user.trustedDeviceId === dto.deviceId) {
-      const accessToken = await this.issueSessionToken(user.id, user.role, dto);
+      const accessToken = await this.issueSessionToken(user.id, dto);
       return {
         user: {
           id: user.id,
           email: user.email,
-          role: user.role,
+          roles: user.roles as UserRole[],
           fullName: user.fullName,
         },
         accessToken,
@@ -161,7 +249,7 @@ export class AuthService {
       data: { consumedAt: new Date() },
     });
 
-    const accessToken = await this.issueSessionToken(user.id, user.role, {
+    const accessToken = await this.issueSessionToken(user.id, {
       deviceId: dto.deviceId,
       deviceLabel: dto.deviceLabel,
     });
@@ -169,7 +257,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
-        role: user.role,
+        roles: user.roles as UserRole[],
         fullName: user.fullName,
       },
       accessToken,
@@ -190,13 +278,13 @@ export class AuthService {
 
   private signAccessToken(
     userId: string,
-    role: UserRole,
+    roles: UserRole[],
     sessionVersion: number,
     deviceId: string,
   ) {
     const payload: JwtAccessPayload = {
       sub: userId,
-      role,
+      roles,
       sv: sessionVersion,
       did: deviceId,
     };
@@ -205,7 +293,6 @@ export class AuthService {
 
   private async issueSessionToken(
     userId: string,
-    role: UserRole,
     input: Pick<LoginDto, 'deviceId' | 'deviceLabel'>,
   ) {
     const updated = await this.prisma.user.update({
@@ -215,11 +302,11 @@ export class AuthService {
         trustedDeviceLabel: input.deviceLabel,
         sessionVersion: { increment: 1 },
       },
-      select: { sessionVersion: true },
+      select: { sessionVersion: true, roles: true },
     });
     return this.signAccessToken(
       userId,
-      role,
+      updated.roles as UserRole[],
       updated.sessionVersion,
       input.deviceId,
     );

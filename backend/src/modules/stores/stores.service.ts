@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
+import { hasRole } from '../../common/auth/user-roles';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
@@ -31,6 +32,59 @@ export class StoresService {
     });
   }
 
+  /** Lojas que o usuário pode gerenciar (dono e/ou equipe — união sem duplicar). */
+  async listMine(userId: string, roles: UserRole[]) {
+    const select = {
+      id: true,
+      name: true,
+      slug: true,
+      description: true,
+      deliveryFee: true,
+      minimumOrder: true,
+      city: true,
+      state: true,
+    } as const;
+
+    const byId = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        slug: string;
+        description: string | null;
+        deliveryFee: unknown;
+        minimumOrder: unknown;
+        city: string | null;
+        state: string | null;
+      }
+    >();
+
+    if (hasRole(roles, UserRole.STORE_ADMIN)) {
+      const owned = await this.prisma.store.findMany({
+        where: { ownerId: userId },
+        orderBy: { name: 'asc' },
+        select,
+      });
+      for (const s of owned) {
+        byId.set(s.id, s);
+      }
+    }
+    if (hasRole(roles, UserRole.STORE_STAFF)) {
+      const staffStores = await this.prisma.store.findMany({
+        where: { staff: { some: { userId } } },
+        orderBy: { name: 'asc' },
+        select,
+      });
+      for (const s of staffStores) {
+        byId.set(s.id, s);
+      }
+    }
+
+    return Array.from(byId.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }
+
   async getById(id: string) {
     const store = await this.prisma.store.findUnique({ where: { id } });
     if (!store) {
@@ -39,8 +93,8 @@ export class StoresService {
     return store;
   }
 
-  async create(ownerId: string, ownerRole: UserRole, dto: CreateStoreDto) {
-    if (ownerRole !== UserRole.STORE_ADMIN) {
+  async create(ownerId: string, ownerRoles: UserRole[], dto: CreateStoreDto) {
+    if (!hasRole(ownerRoles, UserRole.STORE_ADMIN)) {
       throw new ForbiddenException('Only store admins can create stores');
     }
 
@@ -75,10 +129,10 @@ export class StoresService {
   async update(
     storeId: string,
     userId: string,
-    userRole: UserRole,
+    userRoles: UserRole[],
     dto: UpdateStoreDto,
   ) {
-    await this.assertStoreWriteAccess(storeId, userId, userRole);
+    await this.assertStoreWriteAccess(storeId, userId, userRoles);
 
     const data: Prisma.StoreUpdateInput = {
       name: dto.name,
@@ -117,13 +171,13 @@ export class StoresService {
   async assertStoreWriteAccess(
     storeId: string,
     userId: string,
-    userRole: UserRole,
+    userRoles: UserRole[],
   ) {
     const store = await this.getById(storeId);
-    if (userRole === UserRole.STORE_ADMIN && store.ownerId === userId) {
+    if (hasRole(userRoles, UserRole.STORE_ADMIN) && store.ownerId === userId) {
       return store;
     }
-    if (userRole === UserRole.STORE_STAFF) {
+    if (hasRole(userRoles, UserRole.STORE_STAFF)) {
       const staff = await this.prisma.storeStaff.findFirst({
         where: { storeId, userId },
       });

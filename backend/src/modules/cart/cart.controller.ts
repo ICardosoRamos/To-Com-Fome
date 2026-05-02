@@ -27,37 +27,37 @@ export class CartController {
 
   @Get('mine')
   getMine(@CurrentUser() user: Express.User) {
-    return this.cart.getMine(user.id, user.role);
+    return this.cart.getMine(user.id, user.roles);
   }
 
   @Put('items')
   @ApiBody({ type: UpsertCartItemDto })
   upsertItem(@CurrentUser() user: Express.User, @Body() dto: UpsertCartItemDto) {
-    return this.cart.upsertItem(user.id, user.role, dto);
+    return this.cart.upsertItem(user.id, user.roles, dto);
   }
 
-  @Delete('items/:menuItemId')
+  @Delete('items/:cartItemId')
   @ApiParam({
-    name: 'menuItemId',
+    name: 'cartItemId',
     type: String,
     format: 'uuid',
-    description: 'ID do item do cardapio',
+    description: 'ID da linha no carrinho',
   })
   removeItem(
     @CurrentUser() user: Express.User,
-    @Param('menuItemId', new ParseUUIDPipe()) menuItemId: string,
+    @Param('cartItemId', new ParseUUIDPipe()) cartItemId: string,
   ) {
-    return this.cart.removeItem(user.id, user.role, menuItemId);
+    return this.cart.removeItem(user.id, user.roles, cartItemId);
   }
 
   @Delete('mine')
   clearMine(@CurrentUser() user: Express.User) {
-    return this.cart.clearMine(user.id, user.role);
+    return this.cart.clearMine(user.id, user.roles);
   }
 
   @Post('checkout')
   @ApiBody({ type: CheckoutCartDto })
   checkout(@CurrentUser() user: Express.User, @Body() dto: CheckoutCartDto) {
-    return this.cart.checkout(user.id, user.role, dto);
+    return this.cart.checkout(user.id, user.roles, dto);
   }
 }

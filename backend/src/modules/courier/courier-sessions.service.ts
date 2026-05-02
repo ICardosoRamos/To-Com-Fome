@@ -4,6 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { hasRole } from '../../common/auth/user-roles';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StartCourierSessionDto } from './dto/start-courier-session.dto';
 
@@ -13,10 +14,10 @@ export class CourierSessionsService {
 
   async startSession(
     userId: string,
-    role: UserRole,
+    roles: UserRole[],
     dto: StartCourierSessionDto,
   ) {
-    if (role !== UserRole.COURIER) {
+    if (!hasRole(roles, UserRole.COURIER)) {
       throw new ForbiddenException('Only couriers can start sessions');
     }
 
@@ -39,6 +40,19 @@ export class CourierSessionsService {
       );
     }
 
+    // Dono que também atua como motoboy só pode operar nas próprias lojas.
+    if (hasRole(roles, UserRole.STORE_ADMIN)) {
+      const ownedStoreIds = new Set(
+        stores.filter((s) => s.ownerId === userId).map((s) => s.id),
+      );
+      const hasForeignStore = dto.storeIds.some((id) => !ownedStoreIds.has(id));
+      if (hasForeignStore) {
+        throw new ForbiddenException(
+          'Store admins can only start courier sessions for their own stores',
+        );
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
       await tx.courierSession.updateMany({
         where: { courierId: userId, endedAt: null },
@@ -58,8 +72,8 @@ export class CourierSessionsService {
     });
   }
 
-  async endCurrent(userId: string, role: UserRole) {
-    if (role !== UserRole.COURIER) {
+  async endCurrent(userId: string, roles: UserRole[]) {
+    if (!hasRole(roles, UserRole.COURIER)) {
       throw new ForbiddenException('Only couriers can end sessions');
     }
     const res = await this.prisma.courierSession.updateMany({
@@ -69,8 +83,8 @@ export class CourierSessionsService {
     return { ended: res.count };
   }
 
-  async current(userId: string, role: UserRole) {
-    if (role !== UserRole.COURIER) {
+  async current(userId: string, roles: UserRole[]) {
+    if (!hasRole(roles, UserRole.COURIER)) {
       throw new ForbiddenException('Only couriers can view sessions');
     }
     const now = new Date();
