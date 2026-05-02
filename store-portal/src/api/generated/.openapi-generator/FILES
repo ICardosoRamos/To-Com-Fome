@@ -1,4 +1,3 @@
-.openapi-generator-ignore
 apis/AppApi.ts
 apis/AuthApi.ts
 apis/CartApi.ts
@@ -19,15 +18,22 @@ models/CourierDeliveryStatusDto.ts
 models/CreateCategoryDto.ts
 models/CreateChatMessageDto.ts
 models/CreateMenuItemDto.ts
+models/CreateModifierGroupDto.ts
+models/CreateModifierOptionDto.ts
 models/CreateOrderDto.ts
 models/CreateOrderItemDto.ts
 models/CreateStoreDto.ts
 models/LoginDto.ts
 models/LogoutDto.ts
+models/MenuLineSelectionGroupDto.ts
+models/MenuLineSelectionsDto.ts
 models/PaymentWebhookDto.ts
 models/RegisterDto.ts
+models/RegisterStoreDto.ts
 models/ScanOrderDto.ts
+models/SelectedMenuOptionDto.ts
 models/StartCourierSessionDto.ts
+models/UpdateModifierOptionDto.ts
 models/UpdateOrderStatusDto.ts
 models/UpdateStoreDto.ts
 models/UpsertCartItemDto.ts

@@ -18,6 +18,7 @@ import type {
   LoginDto,
   LogoutDto,
   RegisterDto,
+  RegisterStoreDto,
   VerifyLoginDeviceDto,
 } from '../models/index';
 import {
@@ -27,6 +28,8 @@ import {
     LogoutDtoToJSON,
     RegisterDtoFromJSON,
     RegisterDtoToJSON,
+    RegisterStoreDtoFromJSON,
+    RegisterStoreDtoToJSON,
     VerifyLoginDeviceDtoFromJSON,
     VerifyLoginDeviceDtoToJSON,
 } from '../models/index';
@@ -41,6 +44,10 @@ export interface AuthControllerLogoutRequest {
 
 export interface AuthControllerRegisterRequest {
     registerDto: RegisterDto;
+}
+
+export interface AuthControllerRegisterStoreRequest {
+    registerStoreDto: RegisterStoreDto;
 }
 
 export interface AuthControllerVerifyDeviceRequest {
@@ -92,6 +99,19 @@ export interface AuthApiInterface {
     /**
      */
     authControllerRegister(requestParameters: AuthControllerRegisterRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
+     * @param {RegisterStoreDto} registerStoreDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof AuthApiInterface
+     */
+    authControllerRegisterStoreRaw(requestParameters: AuthControllerRegisterStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    authControllerRegisterStore(requestParameters: AuthControllerRegisterStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
 
     /**
      * 
@@ -218,6 +238,39 @@ export class AuthApi extends runtime.BaseAPI implements AuthApiInterface {
      */
     async authControllerRegister(requestParameters: AuthControllerRegisterRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.authControllerRegisterRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
+    async authControllerRegisterStoreRaw(requestParameters: AuthControllerRegisterStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['registerStoreDto'] == null) {
+            throw new runtime.RequiredError(
+                'registerStoreDto',
+                'Required parameter "registerStoreDto" was null or undefined when calling authControllerRegisterStore().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        const response = await this.request({
+            path: `/api/v1/auth/register-store`,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: RegisterStoreDtoToJSON(requestParameters['registerStoreDto']),
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async authControllerRegisterStore(requestParameters: AuthControllerRegisterStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.authControllerRegisterStoreRaw(requestParameters, initOverrides);
     }
 
     /**

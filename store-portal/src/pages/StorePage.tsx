@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/card';
 import { Loader2, Store, Pencil, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { useUpdateStoreMutation } from '@/hooks/api/useStores';
+import { useUpdateStoreMutation } from '@/api/stores-queries';
 import { getApiErrorMessage } from '@/api/json';
 import type { StoreDetail } from '@/api/types';
 

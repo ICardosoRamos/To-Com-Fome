@@ -33,7 +33,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useCreateStoreMutation } from '@/hooks/api/useStores';
+import { useCreateStoreMutation } from '@/api/stores-queries';
 import { getApiErrorMessage } from '@/api/json';
 import { BrandHero } from '@/components/layout/BrandHero';
 import {

@@ -85,6 +85,18 @@ export interface StoresApiInterface {
 
     /**
      * 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof StoresApiInterface
+     */
+    storesControllerListMineRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    storesControllerListMine(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
      * @param {string} id ID da loja
      * @param {UpdateStoreDto} updateStoreDto 
      * @param {*} [options] Override http request option.
@@ -212,6 +224,37 @@ export class StoresApi extends runtime.BaseAPI implements StoresApiInterface {
      */
     async storesControllerList(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.storesControllerListRaw(initOverrides);
+    }
+
+    /**
+     */
+    async storesControllerListMineRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/stores/mine`,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async storesControllerListMine(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.storesControllerListMineRaw(initOverrides);
     }
 
     /**

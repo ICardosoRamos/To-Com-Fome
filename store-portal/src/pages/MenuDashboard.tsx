@@ -51,8 +51,8 @@ import {
   useCreateMenuItemMutation,
   useUpdateMenuItemMutation,
   useDeleteMenuItemMutation,
-} from '@/hooks/api/useMenu';
-import { qk } from '@/hooks/api/query-keys';
+} from '@/api/menu-queries';
+import { qk } from '@/api/query-keys';
 import { getApiErrorMessage } from '@/api/json';
 import { APP_DELIVERY_NAME } from '@/lib/brand';
 import { BrandLogo } from '@/components/layout/BrandLogo';

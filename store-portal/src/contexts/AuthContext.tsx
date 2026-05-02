@@ -26,8 +26,8 @@ import { isPortalAllowedRoles } from '@/lib/portal-roles';
 import {
   useStoreDetailQuery,
   useStoresListQuery,
-} from '@/hooks/api/useStores';
-import { qk } from '@/hooks/api/query-keys';
+} from '@/api/stores-queries';
+import { qk } from '@/api/query-keys';
 
 const CURRENT_STORE_KEY = 'current_store_id';
 

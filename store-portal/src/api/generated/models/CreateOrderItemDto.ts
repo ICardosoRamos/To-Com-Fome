@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { MenuLineSelectionsDto } from './MenuLineSelectionsDto';
+import {
+    MenuLineSelectionsDtoFromJSON,
+    MenuLineSelectionsDtoFromJSONTyped,
+    MenuLineSelectionsDtoToJSON,
+} from './MenuLineSelectionsDto';
+
 /**
  * 
  * @export
@@ -31,6 +38,12 @@ export interface CreateOrderItemDto {
      * @memberof CreateOrderItemDto
      */
     quantity: number;
+    /**
+     * Montagem do item (grupos/opções e sub-itens). Omitir para item simples.
+     * @type {MenuLineSelectionsDto}
+     * @memberof CreateOrderItemDto
+     */
+    selections?: MenuLineSelectionsDto;
 }
 
 /**
@@ -54,6 +67,7 @@ export function CreateOrderItemDtoFromJSONTyped(json: any, ignoreDiscriminator: 
         
         'menuItemId': json['menuItemId'],
         'quantity': json['quantity'],
+        'selections': json['selections'] == null ? undefined : MenuLineSelectionsDtoFromJSON(json['selections']),
     };
 }
 
@@ -65,6 +79,7 @@ export function CreateOrderItemDtoToJSON(value?: CreateOrderItemDto | null): any
         
         'menuItemId': value['menuItemId'],
         'quantity': value['quantity'],
+        'selections': MenuLineSelectionsDtoToJSON(value['selections']),
     };
 }
 

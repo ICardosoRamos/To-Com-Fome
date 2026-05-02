@@ -17,12 +17,21 @@ import * as runtime from '../runtime';
 import type {
   CreateCategoryDto,
   CreateMenuItemDto,
+  CreateModifierGroupDto,
+  CreateModifierOptionDto,
+  UpdateModifierOptionDto,
 } from '../models/index';
 import {
     CreateCategoryDtoFromJSON,
     CreateCategoryDtoToJSON,
     CreateMenuItemDtoFromJSON,
     CreateMenuItemDtoToJSON,
+    CreateModifierGroupDtoFromJSON,
+    CreateModifierGroupDtoToJSON,
+    CreateModifierOptionDtoFromJSON,
+    CreateModifierOptionDtoToJSON,
+    UpdateModifierOptionDtoFromJSON,
+    UpdateModifierOptionDtoToJSON,
 } from '../models/index';
 
 export interface MenuControllerCreateCategoryRequest {
@@ -35,6 +44,19 @@ export interface MenuControllerCreateItemRequest {
     createMenuItemDto: CreateMenuItemDto;
 }
 
+export interface MenuControllerCreateModifierGroupRequest {
+    storeId: string;
+    itemId: string;
+    createModifierGroupDto: CreateModifierGroupDto;
+}
+
+export interface MenuControllerCreateModifierOptionRequest {
+    storeId: string;
+    itemId: string;
+    groupId: string;
+    createModifierOptionDto: CreateModifierOptionDto;
+}
+
 export interface MenuControllerDeleteCategoryRequest {
     storeId: string;
     categoryId: string;
@@ -45,12 +67,26 @@ export interface MenuControllerDeleteItemRequest {
     itemId: string;
 }
 
+export interface MenuControllerDeleteModifierGroupRequest {
+    storeId: string;
+    itemId: string;
+    groupId: string;
+}
+
+export interface MenuControllerDeleteModifierOptionRequest {
+    storeId: string;
+    itemId: string;
+    groupId: string;
+    optionId: string;
+}
+
 export interface MenuControllerListCategoriesRequest {
     storeId: string;
 }
 
 export interface MenuControllerListItemsRequest {
     storeId: string;
+    listedOnly?: MenuControllerListItemsListedOnlyEnum;
 }
 
 export interface MenuControllerUpdateCategoryRequest {
@@ -63,6 +99,21 @@ export interface MenuControllerUpdateItemRequest {
     storeId: string;
     itemId: string;
     body: object;
+}
+
+export interface MenuControllerUpdateModifierGroupRequest {
+    storeId: string;
+    itemId: string;
+    groupId: string;
+    body: object;
+}
+
+export interface MenuControllerUpdateModifierOptionRequest {
+    storeId: string;
+    itemId: string;
+    groupId: string;
+    optionId: string;
+    updateModifierOptionDto: UpdateModifierOptionDto;
 }
 
 /**
@@ -102,6 +153,37 @@ export interface MenuApiInterface {
 
     /**
      * 
+     * @param {string} storeId 
+     * @param {string} itemId ID do item
+     * @param {CreateModifierGroupDto} createModifierGroupDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MenuApiInterface
+     */
+    menuControllerCreateModifierGroupRaw(requestParameters: MenuControllerCreateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    menuControllerCreateModifierGroup(requestParameters: MenuControllerCreateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
+     * @param {string} storeId 
+     * @param {string} itemId 
+     * @param {string} groupId 
+     * @param {CreateModifierOptionDto} createModifierOptionDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MenuApiInterface
+     */
+    menuControllerCreateModifierOptionRaw(requestParameters: MenuControllerCreateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    menuControllerCreateModifierOption(requestParameters: MenuControllerCreateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
      * @param {string} storeId ID da loja
      * @param {string} categoryId ID da categoria
      * @param {*} [options] Override http request option.
@@ -130,6 +212,37 @@ export interface MenuApiInterface {
 
     /**
      * 
+     * @param {string} storeId 
+     * @param {string} itemId 
+     * @param {string} groupId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MenuApiInterface
+     */
+    menuControllerDeleteModifierGroupRaw(requestParameters: MenuControllerDeleteModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    menuControllerDeleteModifierGroup(requestParameters: MenuControllerDeleteModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
+     * @param {string} storeId 
+     * @param {string} itemId 
+     * @param {string} groupId 
+     * @param {string} optionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MenuApiInterface
+     */
+    menuControllerDeleteModifierOptionRaw(requestParameters: MenuControllerDeleteModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    menuControllerDeleteModifierOption(requestParameters: MenuControllerDeleteModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
      * @param {string} storeId ID da loja
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -144,6 +257,7 @@ export interface MenuApiInterface {
     /**
      * 
      * @param {string} storeId ID da loja
+     * @param {'true' | 'false'} [listedOnly] Se &#x60;true&#x60;, retorna apenas itens com listedInMenu&#x3D;true (vitrine). Omitir ou false &#x3D; todos.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof MenuApiInterface
@@ -183,6 +297,39 @@ export interface MenuApiInterface {
     /**
      */
     menuControllerUpdateItem(requestParameters: MenuControllerUpdateItemRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
+     * @param {string} storeId 
+     * @param {string} itemId 
+     * @param {string} groupId 
+     * @param {object} body 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MenuApiInterface
+     */
+    menuControllerUpdateModifierGroupRaw(requestParameters: MenuControllerUpdateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    menuControllerUpdateModifierGroup(requestParameters: MenuControllerUpdateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
+     * @param {string} storeId 
+     * @param {string} itemId 
+     * @param {string} groupId 
+     * @param {string} optionId 
+     * @param {UpdateModifierOptionDto} updateModifierOptionDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof MenuApiInterface
+     */
+    menuControllerUpdateModifierOptionRaw(requestParameters: MenuControllerUpdateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    menuControllerUpdateModifierOption(requestParameters: MenuControllerUpdateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
 
 }
 
@@ -289,6 +436,123 @@ export class MenuApi extends runtime.BaseAPI implements MenuApiInterface {
 
     /**
      */
+    async menuControllerCreateModifierGroupRaw(requestParameters: MenuControllerCreateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['storeId'] == null) {
+            throw new runtime.RequiredError(
+                'storeId',
+                'Required parameter "storeId" was null or undefined when calling menuControllerCreateModifierGroup().'
+            );
+        }
+
+        if (requestParameters['itemId'] == null) {
+            throw new runtime.RequiredError(
+                'itemId',
+                'Required parameter "itemId" was null or undefined when calling menuControllerCreateModifierGroup().'
+            );
+        }
+
+        if (requestParameters['createModifierGroupDto'] == null) {
+            throw new runtime.RequiredError(
+                'createModifierGroupDto',
+                'Required parameter "createModifierGroupDto" was null or undefined when calling menuControllerCreateModifierGroup().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/stores/{storeId}/menu-items/{itemId}/modifier-groups`.replace(`{${"storeId"}}`, encodeURIComponent(String(requestParameters['storeId']))).replace(`{${"itemId"}}`, encodeURIComponent(String(requestParameters['itemId']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: CreateModifierGroupDtoToJSON(requestParameters['createModifierGroupDto']),
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async menuControllerCreateModifierGroup(requestParameters: MenuControllerCreateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.menuControllerCreateModifierGroupRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
+    async menuControllerCreateModifierOptionRaw(requestParameters: MenuControllerCreateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['storeId'] == null) {
+            throw new runtime.RequiredError(
+                'storeId',
+                'Required parameter "storeId" was null or undefined when calling menuControllerCreateModifierOption().'
+            );
+        }
+
+        if (requestParameters['itemId'] == null) {
+            throw new runtime.RequiredError(
+                'itemId',
+                'Required parameter "itemId" was null or undefined when calling menuControllerCreateModifierOption().'
+            );
+        }
+
+        if (requestParameters['groupId'] == null) {
+            throw new runtime.RequiredError(
+                'groupId',
+                'Required parameter "groupId" was null or undefined when calling menuControllerCreateModifierOption().'
+            );
+        }
+
+        if (requestParameters['createModifierOptionDto'] == null) {
+            throw new runtime.RequiredError(
+                'createModifierOptionDto',
+                'Required parameter "createModifierOptionDto" was null or undefined when calling menuControllerCreateModifierOption().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/stores/{storeId}/menu-items/{itemId}/modifier-groups/{groupId}/options`.replace(`{${"storeId"}}`, encodeURIComponent(String(requestParameters['storeId']))).replace(`{${"itemId"}}`, encodeURIComponent(String(requestParameters['itemId']))).replace(`{${"groupId"}}`, encodeURIComponent(String(requestParameters['groupId']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: CreateModifierOptionDtoToJSON(requestParameters['createModifierOptionDto']),
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async menuControllerCreateModifierOption(requestParameters: MenuControllerCreateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.menuControllerCreateModifierOptionRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
     async menuControllerDeleteCategoryRaw(requestParameters: MenuControllerDeleteCategoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         if (requestParameters['storeId'] == null) {
             throw new runtime.RequiredError(
@@ -379,6 +643,117 @@ export class MenuApi extends runtime.BaseAPI implements MenuApiInterface {
 
     /**
      */
+    async menuControllerDeleteModifierGroupRaw(requestParameters: MenuControllerDeleteModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['storeId'] == null) {
+            throw new runtime.RequiredError(
+                'storeId',
+                'Required parameter "storeId" was null or undefined when calling menuControllerDeleteModifierGroup().'
+            );
+        }
+
+        if (requestParameters['itemId'] == null) {
+            throw new runtime.RequiredError(
+                'itemId',
+                'Required parameter "itemId" was null or undefined when calling menuControllerDeleteModifierGroup().'
+            );
+        }
+
+        if (requestParameters['groupId'] == null) {
+            throw new runtime.RequiredError(
+                'groupId',
+                'Required parameter "groupId" was null or undefined when calling menuControllerDeleteModifierGroup().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/stores/{storeId}/menu-items/{itemId}/modifier-groups/{groupId}`.replace(`{${"storeId"}}`, encodeURIComponent(String(requestParameters['storeId']))).replace(`{${"itemId"}}`, encodeURIComponent(String(requestParameters['itemId']))).replace(`{${"groupId"}}`, encodeURIComponent(String(requestParameters['groupId']))),
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async menuControllerDeleteModifierGroup(requestParameters: MenuControllerDeleteModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.menuControllerDeleteModifierGroupRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
+    async menuControllerDeleteModifierOptionRaw(requestParameters: MenuControllerDeleteModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['storeId'] == null) {
+            throw new runtime.RequiredError(
+                'storeId',
+                'Required parameter "storeId" was null or undefined when calling menuControllerDeleteModifierOption().'
+            );
+        }
+
+        if (requestParameters['itemId'] == null) {
+            throw new runtime.RequiredError(
+                'itemId',
+                'Required parameter "itemId" was null or undefined when calling menuControllerDeleteModifierOption().'
+            );
+        }
+
+        if (requestParameters['groupId'] == null) {
+            throw new runtime.RequiredError(
+                'groupId',
+                'Required parameter "groupId" was null or undefined when calling menuControllerDeleteModifierOption().'
+            );
+        }
+
+        if (requestParameters['optionId'] == null) {
+            throw new runtime.RequiredError(
+                'optionId',
+                'Required parameter "optionId" was null or undefined when calling menuControllerDeleteModifierOption().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/stores/{storeId}/menu-items/{itemId}/modifier-groups/{groupId}/options/{optionId}`.replace(`{${"storeId"}}`, encodeURIComponent(String(requestParameters['storeId']))).replace(`{${"itemId"}}`, encodeURIComponent(String(requestParameters['itemId']))).replace(`{${"groupId"}}`, encodeURIComponent(String(requestParameters['groupId']))).replace(`{${"optionId"}}`, encodeURIComponent(String(requestParameters['optionId']))),
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async menuControllerDeleteModifierOption(requestParameters: MenuControllerDeleteModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.menuControllerDeleteModifierOptionRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
     async menuControllerListCategoriesRaw(requestParameters: MenuControllerListCategoriesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         if (requestParameters['storeId'] == null) {
             throw new runtime.RequiredError(
@@ -426,6 +801,10 @@ export class MenuApi extends runtime.BaseAPI implements MenuApiInterface {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['listedOnly'] != null) {
+            queryParameters['listedOnly'] = requestParameters['listedOnly'];
+        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 
@@ -563,4 +942,144 @@ export class MenuApi extends runtime.BaseAPI implements MenuApiInterface {
         await this.menuControllerUpdateItemRaw(requestParameters, initOverrides);
     }
 
+    /**
+     */
+    async menuControllerUpdateModifierGroupRaw(requestParameters: MenuControllerUpdateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['storeId'] == null) {
+            throw new runtime.RequiredError(
+                'storeId',
+                'Required parameter "storeId" was null or undefined when calling menuControllerUpdateModifierGroup().'
+            );
+        }
+
+        if (requestParameters['itemId'] == null) {
+            throw new runtime.RequiredError(
+                'itemId',
+                'Required parameter "itemId" was null or undefined when calling menuControllerUpdateModifierGroup().'
+            );
+        }
+
+        if (requestParameters['groupId'] == null) {
+            throw new runtime.RequiredError(
+                'groupId',
+                'Required parameter "groupId" was null or undefined when calling menuControllerUpdateModifierGroup().'
+            );
+        }
+
+        if (requestParameters['body'] == null) {
+            throw new runtime.RequiredError(
+                'body',
+                'Required parameter "body" was null or undefined when calling menuControllerUpdateModifierGroup().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/stores/{storeId}/menu-items/{itemId}/modifier-groups/{groupId}`.replace(`{${"storeId"}}`, encodeURIComponent(String(requestParameters['storeId']))).replace(`{${"itemId"}}`, encodeURIComponent(String(requestParameters['itemId']))).replace(`{${"groupId"}}`, encodeURIComponent(String(requestParameters['groupId']))),
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+            body: requestParameters['body'] as any,
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async menuControllerUpdateModifierGroup(requestParameters: MenuControllerUpdateModifierGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.menuControllerUpdateModifierGroupRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
+    async menuControllerUpdateModifierOptionRaw(requestParameters: MenuControllerUpdateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['storeId'] == null) {
+            throw new runtime.RequiredError(
+                'storeId',
+                'Required parameter "storeId" was null or undefined when calling menuControllerUpdateModifierOption().'
+            );
+        }
+
+        if (requestParameters['itemId'] == null) {
+            throw new runtime.RequiredError(
+                'itemId',
+                'Required parameter "itemId" was null or undefined when calling menuControllerUpdateModifierOption().'
+            );
+        }
+
+        if (requestParameters['groupId'] == null) {
+            throw new runtime.RequiredError(
+                'groupId',
+                'Required parameter "groupId" was null or undefined when calling menuControllerUpdateModifierOption().'
+            );
+        }
+
+        if (requestParameters['optionId'] == null) {
+            throw new runtime.RequiredError(
+                'optionId',
+                'Required parameter "optionId" was null or undefined when calling menuControllerUpdateModifierOption().'
+            );
+        }
+
+        if (requestParameters['updateModifierOptionDto'] == null) {
+            throw new runtime.RequiredError(
+                'updateModifierOptionDto',
+                'Required parameter "updateModifierOptionDto" was null or undefined when calling menuControllerUpdateModifierOption().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/stores/{storeId}/menu-items/{itemId}/modifier-groups/{groupId}/options/{optionId}`.replace(`{${"storeId"}}`, encodeURIComponent(String(requestParameters['storeId']))).replace(`{${"itemId"}}`, encodeURIComponent(String(requestParameters['itemId']))).replace(`{${"groupId"}}`, encodeURIComponent(String(requestParameters['groupId']))).replace(`{${"optionId"}}`, encodeURIComponent(String(requestParameters['optionId']))),
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+            body: UpdateModifierOptionDtoToJSON(requestParameters['updateModifierOptionDto']),
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async menuControllerUpdateModifierOption(requestParameters: MenuControllerUpdateModifierOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.menuControllerUpdateModifierOptionRaw(requestParameters, initOverrides);
+    }
+
 }
+
+/**
+ * @export
+ */
+export const MenuControllerListItemsListedOnlyEnum = {
+    True: 'true',
+    False: 'false'
+} as const;
+export type MenuControllerListItemsListedOnlyEnum = typeof MenuControllerListItemsListedOnlyEnum[keyof typeof MenuControllerListItemsListedOnlyEnum];

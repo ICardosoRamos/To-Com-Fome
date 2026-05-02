@@ -50,7 +50,7 @@ export interface CreateMenuItemDto {
      */
     isAvailable?: boolean;
     /**
-     * Se false, o item não aparece no cardápio público (sub-itens / sabores).
+     * Se false, o item não aparece no cardápio listado ao cliente (útil para sub-itens / sabores).
      * @type {boolean}
      * @memberof CreateMenuItemDto
      */

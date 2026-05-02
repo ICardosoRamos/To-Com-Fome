@@ -1,0 +1,13 @@
+---
+description: Store portal — usar apenas client OpenAPI gerado e camada fina em src/api
+globs: store-portal/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Store portal — API e dados
+
+- **Não criar** nem **não editar** código em `store-portal/src/hooks/api/`. Essa pasta está descontinuada; não adicionar novos arquivos ali.
+- Chamadas HTTP ao backend devem preferir classes geradas em `store-portal/src/api/generated/` (ex.: `MenuApi`, `StoresApi`, `AuthApi`) via `createOpenApiConfiguration` e `getAccessToken` quando aplicável.
+- **TanStack Query** (`useQuery` / `useMutation`): colocar wrappers reutilizáveis em `store-portal/src/api/` com sufixo claro, por exemplo `*-queries.ts` (ex.: `menu-queries.ts`, `stores-queries.ts`), não em `hooks/api`.
+- Chaves de cache compartilhadas: `store-portal/src/api/query-keys.ts` (`qk`).
+- Rotas ou DTOs que ainda não existem no OpenAPI gerado podem usar helpers em `store-portal/src/api/*.ts` (ex.: `register-store.ts`, `stores-mine.ts`) até regenerar o client a partir do Swagger.

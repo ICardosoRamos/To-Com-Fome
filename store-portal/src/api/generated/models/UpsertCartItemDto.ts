@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { MenuLineSelectionsDto } from './MenuLineSelectionsDto';
+import {
+    MenuLineSelectionsDtoFromJSON,
+    MenuLineSelectionsDtoFromJSONTyped,
+    MenuLineSelectionsDtoToJSON,
+} from './MenuLineSelectionsDto';
+
 /**
  * 
  * @export
@@ -32,11 +39,11 @@ export interface UpsertCartItemDto {
      */
     quantity: number;
     /**
-     * Montagem do item (grupos/opções aninhadas), opcional
-     * @type {object}
+     * Montagem do item (mesmo formato do pedido).
+     * @type {MenuLineSelectionsDto}
      * @memberof UpsertCartItemDto
      */
-    selections?: object;
+    selections?: MenuLineSelectionsDto;
 }
 
 /**
@@ -60,7 +67,7 @@ export function UpsertCartItemDtoFromJSONTyped(json: any, ignoreDiscriminator: b
         
         'menuItemId': json['menuItemId'],
         'quantity': json['quantity'],
-        'selections': json['selections'] == null ? undefined : json['selections'],
+        'selections': json['selections'] == null ? undefined : MenuLineSelectionsDtoFromJSON(json['selections']),
     };
 }
 
@@ -72,7 +79,7 @@ export function UpsertCartItemDtoToJSON(value?: UpsertCartItemDto | null): any {
         
         'menuItemId': value['menuItemId'],
         'quantity': value['quantity'],
-        'selections': value['selections'],
+        'selections': MenuLineSelectionsDtoToJSON(value['selections']),
     };
 }
 

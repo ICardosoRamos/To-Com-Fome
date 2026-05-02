@@ -1,3 +1,6 @@
+/**
+ * Loja: React Query + client gerado (OpenAPI). Não usar src/hooks/api.
+ */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StoresApi } from '@/api/generated/apis/StoresApi';
 import type { CreateStoreDto } from '@/api/generated/models/CreateStoreDto';
@@ -6,8 +9,8 @@ import { getAccessToken } from '@/api/tokens';
 import { readJson } from '@/api/json';
 import { patchStoreJson } from '@/api/stores-http';
 import { fetchStoresMine } from '@/api/stores-mine';
-import type { StoreDetail, StoreListItem } from '@/api/types';
-import { qk } from '@/hooks/api/query-keys';
+import type { StoreDetail } from '@/api/types';
+import { qk } from '@/api/query-keys';
 
 function storesApi() {
   return new StoresApi(createOpenApiConfiguration(getAccessToken));

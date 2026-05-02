@@ -9,7 +9,13 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto';
@@ -110,6 +116,13 @@ export class MenuController {
     type: String,
     format: 'uuid',
     description: 'ID da loja',
+  })
+  @ApiQuery({
+    name: 'listedOnly',
+    required: false,
+    description:
+      'Se `true`, retorna apenas itens com listedInMenu=true (vitrine). Omitir ou false = todos.',
+    schema: { type: 'string', enum: ['true', 'false'] },
   })
   listItems(
     @Param('storeId', new ParseUUIDPipe()) storeId: string,

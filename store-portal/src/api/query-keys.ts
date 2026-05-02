@@ -1,3 +1,4 @@
+/** Chaves estáveis para TanStack Query (invalidação / cache). */
 export const qk = {
   stores: ['stores'] as const,
   store: (id: string) => ['store', id] as const,

@@ -1,3 +1,6 @@
+/**
+ * Cardápio: React Query + client gerado (OpenAPI). Não usar src/hooks/api.
+ */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MenuApi } from '@/api/generated/apis/MenuApi';
 import type { CreateCategoryDto } from '@/api/generated/models/CreateCategoryDto';
@@ -6,7 +9,7 @@ import { createOpenApiConfiguration } from '@/api/openapi-configuration';
 import { getAccessToken } from '@/api/tokens';
 import { readJson } from '@/api/json';
 import type { CategoryRow, MenuItemRow } from '@/api/types';
-import { qk } from '@/hooks/api/query-keys';
+import { qk } from '@/api/query-keys';
 
 function menuApi() {
   return new MenuApi(createOpenApiConfiguration(getAccessToken));
