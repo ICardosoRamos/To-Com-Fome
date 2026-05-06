@@ -37,7 +37,7 @@ export class StoresController {
     description: 'ID da loja',
   })
   getById(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.stores.getById(id);
+    return this.stores.getByIdPublic(id);
   }
 
   @Post()

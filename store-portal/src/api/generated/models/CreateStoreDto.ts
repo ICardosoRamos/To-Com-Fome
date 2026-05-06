@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { WeeklyHoursDayDto } from './WeeklyHoursDayDto';
+import {
+    WeeklyHoursDayDtoFromJSON,
+    WeeklyHoursDayDtoFromJSONTyped,
+    WeeklyHoursDayDtoToJSON,
+} from './WeeklyHoursDayDto';
+
 /**
  * 
  * @export
@@ -67,6 +74,30 @@ export interface CreateStoreDto {
      * @memberof CreateStoreDto
      */
     postalCode?: string;
+    /**
+     * Interruptor manual: false = loja fechada para novos pedidos.
+     * @type {boolean}
+     * @memberof CreateStoreDto
+     */
+    manualOpen?: boolean;
+    /**
+     * Quando true, só aceita pedidos nos horários de weeklyHours (timezone da loja).
+     * @type {boolean}
+     * @memberof CreateStoreDto
+     */
+    scheduleEnabled?: boolean;
+    /**
+     * Timezone IANA para horários programados
+     * @type {string}
+     * @memberof CreateStoreDto
+     */
+    timezone?: string;
+    /**
+     * Grade semanal (weekday Luxon 1–7). Usado quando scheduleEnabled é true.
+     * @type {Array<WeeklyHoursDayDto>}
+     * @memberof CreateStoreDto
+     */
+    weeklyHours?: Array<WeeklyHoursDayDto>;
 }
 
 /**
@@ -95,6 +126,10 @@ export function CreateStoreDtoFromJSONTyped(json: any, ignoreDiscriminator: bool
         'city': json['city'] == null ? undefined : json['city'],
         'state': json['state'] == null ? undefined : json['state'],
         'postalCode': json['postalCode'] == null ? undefined : json['postalCode'],
+        'manualOpen': json['manualOpen'] == null ? undefined : json['manualOpen'],
+        'scheduleEnabled': json['scheduleEnabled'] == null ? undefined : json['scheduleEnabled'],
+        'timezone': json['timezone'] == null ? undefined : json['timezone'],
+        'weeklyHours': json['weeklyHours'] == null ? undefined : ((json['weeklyHours'] as Array<any>).map(WeeklyHoursDayDtoFromJSON)),
     };
 }
 
@@ -112,6 +147,10 @@ export function CreateStoreDtoToJSON(value?: CreateStoreDto | null): any {
         'city': value['city'],
         'state': value['state'],
         'postalCode': value['postalCode'],
+        'manualOpen': value['manualOpen'],
+        'scheduleEnabled': value['scheduleEnabled'],
+        'timezone': value['timezone'],
+        'weeklyHours': value['weeklyHours'] == null ? undefined : ((value['weeklyHours'] as Array<any>).map(WeeklyHoursDayDtoToJSON)),
     };
 }
 

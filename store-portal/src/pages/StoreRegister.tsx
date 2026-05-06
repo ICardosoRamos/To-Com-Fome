@@ -10,7 +10,7 @@ import {
   type CNPJLookupResult,
 } from '@/lib/cnpj';
 import { getDeviceId } from '@/lib/device-id';
-import { registerStoreWithAccount } from '@/api/register-store';
+import { registerStoreWithAccount } from '@/lib/register-store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,8 +33,8 @@ import {
   Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useCreateStoreMutation } from '@/api/stores-queries';
-import { getApiErrorMessage } from '@/api/json';
+import { useCreateStoreMutation } from '@/queries/stores-queries';
+import { getApiErrorMessage } from '@/lib/api-json';
 import { BrandHero } from '@/components/layout/BrandHero';
 import {
   APP_COURIER_NAME,

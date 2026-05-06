@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RealtimeEmitterService } from '../realtime/realtime-emitter.service';
 import { PaymentWebhookDto } from './dto/payment-webhook.dto';
 import { createHash } from 'node:crypto';
 
@@ -14,6 +15,7 @@ export class WebhooksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly realtime: RealtimeEmitterService,
   ) {}
 
   validateSecret(headerSecret: string | undefined) {
@@ -97,6 +99,21 @@ export class WebhooksService {
         return;
       }
     });
+
+    if (dto.status === 'paid') {
+      const order = await this.prisma.order.findUnique({
+        where: { id: dto.orderId },
+      });
+      if (order) {
+        this.realtime.emitOrderEvent({
+          event: 'order.updated',
+          orderId: order.id,
+          status: order.status,
+          storeId: order.storeId,
+          customerId: order.customerId,
+        });
+      }
+    }
 
     return { ok: true, duplicate: false };
   }

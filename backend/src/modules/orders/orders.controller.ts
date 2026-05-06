@@ -12,6 +12,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CourierDeliveryStatusDto } from './dto/courier-delivery-status.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { StoreOrderResponseDto } from './dto/store-order-response.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { OrdersService } from './orders.service';
 
@@ -58,6 +59,22 @@ export class OrdersController {
     @CurrentUser() user: Express.User,
   ) {
     return this.orders.getById(id, user);
+  }
+
+  @Post(':id/store-response')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    format: 'uuid',
+    description: 'ID do pedido',
+  })
+  @ApiBody({ type: StoreOrderResponseDto })
+  respondAsStore(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() user: Express.User,
+    @Body() dto: StoreOrderResponseDto,
+  ) {
+    return this.orders.respondAsStore(id, user, dto.decision);
   }
 
   @Patch(':id/status')

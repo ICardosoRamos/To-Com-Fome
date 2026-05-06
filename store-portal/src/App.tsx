@@ -9,6 +9,7 @@ import LoginPage from '@/pages/Login';
 import RegisterPage from '@/pages/Register';
 import StoreRegisterPage from '@/pages/StoreRegister';
 import MenuDashboard from '@/pages/MenuDashboard';
+import OrdersPage from '@/pages/Orders';
 import StorePage from '@/pages/StorePage';
 import NotFound from '@/pages/NotFound';
 
@@ -28,6 +29,7 @@ const App = () => (
             <Route element={<MainLayout />}>
               <Route path="/" element={<Navigate to="/menu" replace />} />
               <Route path="/menu" element={<MenuDashboard />} />
+              <Route path="/orders" element={<OrdersPage />} />
               <Route path="/store" element={<StorePage />} />
             </Route>
             <Route path="*" element={<NotFound />} />

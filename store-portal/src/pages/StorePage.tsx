@@ -13,9 +13,9 @@ import {
 } from '@/components/ui/card';
 import { Loader2, Store, Pencil, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { useUpdateStoreMutation } from '@/api/stores-queries';
-import { getApiErrorMessage } from '@/api/json';
-import type { StoreDetail } from '@/api/types';
+import { useUpdateStoreMutation } from '@/queries/stores-queries';
+import { getApiErrorMessage } from '@/lib/api-json';
+import type { StoreDetail } from '@/lib/domain-types';
 
 function storeAddress(s: StoreDetail | null): string {
   if (!s) return '';

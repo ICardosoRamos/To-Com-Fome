@@ -1,4 +1,4 @@
-import { BookOpen, Store, LogOut, ChevronDown } from "lucide-react";
+import { BookOpen, Store, LogOut, ChevronDown, Package } from "lucide-react";
 import { BRAND_NAME, PORTAL_PRODUCT_NAME } from "@/lib/brand";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NavLink } from "@/components/NavLink";
@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 
 const navItems = [
   { title: "Cardápio", url: "/menu", icon: BookOpen },
+  { title: "Pedidos", url: "/orders", icon: Package },
   { title: "Minha Loja", url: "/store", icon: Store },
 ];
 

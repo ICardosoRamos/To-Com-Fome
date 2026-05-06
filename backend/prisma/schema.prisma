@@ -19,6 +19,9 @@ enum UserRole {
 
 enum OrderStatus {
   CREATED
+  PENDING_ACCEPTANCE
+  ACCEPTED
+  REJECTED
   PAID
   PREPARING
   READY
@@ -85,6 +88,14 @@ model Store {
   slug            String   @unique
   description     String?
   isActive        Boolean  @default(true)
+  /// When false, the store does not accept new orders (manual closed).
+  manualOpen      Boolean  @default(true)
+  /// When true, `weeklyHours` + `timezone` restrict when orders are accepted.
+  scheduleEnabled Boolean  @default(false)
+  /// IANA timezone for schedule evaluation (e.g. America/Sao_Paulo).
+  timezone        String   @default("America/Sao_Paulo")
+  /// JSON: [{ "weekday": 1, "slots": [{ "open": "09:00", "close": "22:00" }] }, …] — weekday = Luxon ISO (1=Mon … 7=Sun).
+  weeklyHours     Json?
   deliveryFee     Decimal  @default(0) @db.Decimal(12, 2)
   minimumOrder    Decimal  @default(0) @db.Decimal(12, 2)
   addressLine1    String?
@@ -205,7 +216,7 @@ model Order {
   id                  String      @id @default(uuid())
   storeId             String
   customerId          String
-  status              OrderStatus @default(CREATED)
+  status              OrderStatus @default(PENDING_ACCEPTANCE)
   subtotal            Decimal     @db.Decimal(12, 2)
   deliveryFee         Decimal     @db.Decimal(12, 2)
   total               Decimal     @db.Decimal(12, 2)

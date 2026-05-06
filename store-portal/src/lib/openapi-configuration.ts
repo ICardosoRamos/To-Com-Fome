@@ -1,5 +1,5 @@
 import { Configuration } from '@/api/generated/runtime';
-import { getApiBaseUrl } from '@/api/env';
+import { getApiBaseUrl } from '@/lib/api-env';
 
 export function createOpenApiConfiguration(
   getToken: () => string | null,

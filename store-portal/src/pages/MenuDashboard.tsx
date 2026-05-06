@@ -34,14 +34,14 @@ import {
   Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { CategoryRow, MenuItemRow } from '@/api/types';
+import type { CategoryRow, MenuItemRow } from '@/lib/domain-types';
 import {
   createModifierGroupApi,
   createModifierOptionApi,
   deleteModifierGroupApi,
   deleteModifierOptionApi,
   updateModifierOptionNestedApi,
-} from '@/api/menu-modifiers';
+} from '@/lib/menu-modifiers';
 import {
   useMenuCategoriesQuery,
   useMenuItemsQuery,
@@ -51,9 +51,9 @@ import {
   useCreateMenuItemMutation,
   useUpdateMenuItemMutation,
   useDeleteMenuItemMutation,
-} from '@/api/menu-queries';
-import { qk } from '@/api/query-keys';
-import { getApiErrorMessage } from '@/api/json';
+} from '@/queries/menu-queries';
+import { qk } from '@/lib/query-keys';
+import { getApiErrorMessage } from '@/lib/api-json';
 import { APP_DELIVERY_NAME } from '@/lib/brand';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 

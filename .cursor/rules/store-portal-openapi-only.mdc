@@ -1,5 +1,5 @@
 ---
-description: Store portal — usar apenas client OpenAPI gerado e camada fina em src/api
+description: Store portal — usar apenas client OpenAPI gerado e camadas finas em lib/queries
 globs: store-portal/**/*.{ts,tsx}
 alwaysApply: false
 ---
@@ -7,7 +7,9 @@ alwaysApply: false
 # Store portal — API e dados
 
 - **Não criar** nem **não editar** código em `store-portal/src/hooks/api/`. Essa pasta está descontinuada; não adicionar novos arquivos ali.
-- Chamadas HTTP ao backend devem preferir classes geradas em `store-portal/src/api/generated/` (ex.: `MenuApi`, `StoresApi`, `AuthApi`) via `createOpenApiConfiguration` e `getAccessToken` quando aplicável.
-- **TanStack Query** (`useQuery` / `useMutation`): colocar wrappers reutilizáveis em `store-portal/src/api/` com sufixo claro, por exemplo `*-queries.ts` (ex.: `menu-queries.ts`, `stores-queries.ts`), não em `hooks/api`.
-- Chaves de cache compartilhadas: `store-portal/src/api/query-keys.ts` (`qk`).
-- Rotas ou DTOs que ainda não existem no OpenAPI gerado podem usar helpers em `store-portal/src/api/*.ts` (ex.: `register-store.ts`, `stores-mine.ts`) até regenerar o client a partir do Swagger.
+- Chamadas HTTP ao backend devem preferir classes geradas em `store-portal/src/api/generated/` (ex.: `MenuApi`, `StoresApi`, `OrdersApi`, `AuthApi`) via `createOpenApiConfiguration` (`src/lib/openapi-configuration.ts`) e `getAccessToken` (`src/lib/tokens.ts`) quando aplicável.
+- **TanStack Query** (`useQuery` / `useMutation`): colocar wrappers em `store-portal/src/queries/` com sufixo `*-queries.ts` (ex.: `menu-queries.ts`, `stores-queries.ts`, `orders-queries.ts`), não em `hooks/api`.
+- **Utilitários compartilhados** (URL base, JSON, chaves de cache, tipos de domínio JSON): `store-portal/src/lib/` (`api-env.ts`, `api-json.ts`, `query-keys.ts`, `domain-types.ts`, etc.).
+- Chaves de cache compartilhadas: `store-portal/src/lib/query-keys.ts` (`qk`).
+- O diretório `store-portal/src/api/` deve conter **apenas** o client gerado (`generated/`). Após mudanças no Swagger do backend, rodar `npm run generate:api` no store-portal.
+- Rotas ou DTOs ainda ausentes no gerador podem usar `*Raw` + `readJson` na resposta até o OpenAPI expor schemas de retorno; evitar `fetch` manual salvo exceção documentada.

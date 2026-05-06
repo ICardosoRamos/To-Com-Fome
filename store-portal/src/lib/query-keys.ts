@@ -4,4 +4,5 @@ export const qk = {
   store: (id: string) => ['store', id] as const,
   menuCategories: (storeId: string) => ['menu', 'categories', storeId] as const,
   menuItems: (storeId: string) => ['menu', 'items', storeId] as const,
+  storeOrders: (storeId: string) => ['orders', 'store', storeId] as const,
 };

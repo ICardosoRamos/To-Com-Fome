@@ -1,16 +1,15 @@
 /**
- * Loja: React Query + client gerado (OpenAPI). Não usar src/hooks/api.
+ * Loja: React Query + StoresApi gerado.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StoresApi } from '@/api/generated/apis/StoresApi';
 import type { CreateStoreDto } from '@/api/generated/models/CreateStoreDto';
-import { createOpenApiConfiguration } from '@/api/openapi-configuration';
-import { getAccessToken } from '@/api/tokens';
-import { readJson } from '@/api/json';
-import { patchStoreJson } from '@/api/stores-http';
-import { fetchStoresMine } from '@/api/stores-mine';
-import type { StoreDetail } from '@/api/types';
-import { qk } from '@/api/query-keys';
+import type { UpdateStoreDto } from '@/api/generated/models/UpdateStoreDto';
+import { createOpenApiConfiguration } from '@/lib/openapi-configuration';
+import { getAccessToken } from '@/lib/tokens';
+import { readJson } from '@/lib/api-json';
+import type { StoreDetail, StoreListItem } from '@/lib/domain-types';
+import { qk } from '@/lib/query-keys';
 
 function storesApi() {
   return new StoresApi(createOpenApiConfiguration(getAccessToken));
@@ -20,7 +19,11 @@ export function useStoresListQuery(enabled: boolean) {
   return useQuery({
     queryKey: qk.stores,
     enabled,
-    queryFn: () => fetchStoresMine(),
+    queryFn: async () => {
+      const raw = await storesApi().storesControllerListMineRaw();
+      const data = await readJson<StoreListItem[]>(raw.raw);
+      return Array.isArray(data) ? data : [];
+    },
   });
 }
 
@@ -55,7 +58,10 @@ export function useUpdateStoreMutation() {
       storeId: string;
       body: Record<string, unknown>;
     }) => {
-      await patchStoreJson(vars.storeId, vars.body, getAccessToken);
+      await storesApi().storesControllerUpdate({
+        id: vars.storeId,
+        updateStoreDto: vars.body as UpdateStoreDto,
+      });
     },
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: qk.stores });

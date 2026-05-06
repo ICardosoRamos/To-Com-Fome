@@ -59,3 +59,30 @@ export interface MenuItemRow {
   listedInMenu?: boolean;
   modifierGroups?: MenuModifierGroupRow[];
 }
+
+/** Pedido na visão da loja (lista / detalhe API). */
+export interface OrderCustomerSummary {
+  id?: string;
+  email?: string | null;
+  fullName?: string | null;
+  phone?: string | null;
+}
+
+export interface StoreOrderRow {
+  id: string;
+  storeId: string;
+  customerId: string;
+  status: string;
+  createdAt: string;
+  updatedAt?: string;
+  customer?: OrderCustomerSummary | null;
+}
+
+/** Payload WebSocket `order.event` (backend). */
+export interface OrderRealtimeEventPayload {
+  event: 'order.created' | 'order.updated';
+  orderId: string;
+  status: string;
+  storeId: string;
+  customerId: string;
+}

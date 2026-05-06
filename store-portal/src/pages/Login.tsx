@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/card';
 import { Mail, Lock, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { getApiErrorMessage } from '@/api/json';
+import { getApiErrorMessage } from '@/lib/api-json';
 import { BrandHero } from '@/components/layout/BrandHero';
 import {
   APP_COURIER_NAME,

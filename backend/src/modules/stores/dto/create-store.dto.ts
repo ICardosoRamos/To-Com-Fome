@@ -1,12 +1,15 @@
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsArray,
   IsBoolean,
   IsOptional,
   IsString,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { WeeklyHoursDayDto } from './weekly-hours.dto';
 
 export class CreateStoreDto {
   @ApiProperty({
@@ -89,4 +92,45 @@ export class CreateStoreDto {
   @IsString()
   @MaxLength(20)
   postalCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Interruptor manual: false = loja fechada para novos pedidos.',
+    default: true,
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Type(() => Boolean)
+  manualOpen?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Quando true, só aceita pedidos nos horários de weeklyHours (timezone da loja).',
+    default: false,
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Type(() => Boolean)
+  scheduleEnabled?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Timezone IANA para horários programados',
+    example: 'America/Sao_Paulo',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  timezone?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Grade semanal (weekday Luxon 1–7). Usado quando scheduleEnabled é true.',
+    type: [WeeklyHoursDayDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WeeklyHoursDayDto)
+  weeklyHours?: WeeklyHoursDayDto[];
 }

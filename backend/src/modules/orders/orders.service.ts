@@ -16,6 +16,10 @@ import { hasRole, hasAnyRole } from '../../common/auth/user-roles';
 import { ACTIVE_ORDER_STATUSES } from '../../common/constants/orders';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MenuSelectionsService } from '../menu/menu-selections.service';
+import {
+  RealtimeEmitterService,
+  type OrderRealtimeEventPayload,
+} from '../realtime/realtime-emitter.service';
 import { StoresService } from '../stores/stores.service';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -31,7 +35,12 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly stores: StoresService,
     private readonly menuSelections: MenuSelectionsService,
+    private readonly realtime: RealtimeEmitterService,
   ) {}
+
+  private emitOrderEvent(payload: OrderRealtimeEventPayload) {
+    this.realtime.emitOrderEvent(payload);
+  }
 
   async listMine(customerId: string) {
     return this.prisma.order.findMany({
@@ -83,6 +92,9 @@ export class OrdersService {
     if (!store.isActive) {
       throw new BadRequestException('Store is not active');
     }
+    if (!this.stores.isAcceptingOrdersNow(store)) {
+      throw new BadRequestException('Store is not accepting orders');
+    }
 
     const itemIds = [...new Set(dto.items.map((i) => i.menuItemId))];
     const menuRows = await this.prisma.menuItem.findMany({
@@ -126,12 +138,12 @@ export class OrdersService {
     const deliveryFee = store.deliveryFee;
     const total = subtotal.add(deliveryFee);
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.create({
         data: {
           storeId: dto.storeId,
           customerId,
-          status: OrderStatus.CREATED,
+          status: OrderStatus.PENDING_ACCEPTANCE,
           subtotal,
           deliveryFee,
           total,
@@ -151,6 +163,91 @@ export class OrdersService {
       });
       return order;
     });
+
+    this.emitOrderEvent({
+      event: 'order.created',
+      orderId: created.id,
+      status: created.status,
+      storeId: created.storeId,
+      customerId: created.customerId,
+    });
+
+    return created;
+  }
+
+  async respondAsStore(
+    orderId: string,
+    user: Express.User,
+    decision: 'accept' | 'reject',
+  ) {
+    const order = await this.requireOrder(orderId);
+    await this.stores.assertStoreWriteAccess(
+      order.storeId,
+      user.id,
+      user.roles,
+    );
+
+    if (order.status !== OrderStatus.PENDING_ACCEPTANCE) {
+      throw new BadRequestException('Order is not awaiting store response');
+    }
+
+    if (decision === 'reject') {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        await tx.payment.updateMany({
+          where: { orderId: order.id },
+          data: { status: PaymentStatus.CANCELED },
+        });
+        return tx.order.update({
+          where: { id: order.id },
+          data: { status: OrderStatus.REJECTED },
+          include: { items: true, payment: true },
+        });
+      });
+
+      this.emitOrderEvent({
+        event: 'order.updated',
+        orderId: updated.id,
+        status: updated.status,
+        storeId: updated.storeId,
+        customerId: updated.customerId,
+      });
+
+      return updated;
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.order.findUnique({
+        where: { id: order.id },
+        include: { payment: true },
+      });
+      if (!current?.payment) {
+        throw new BadRequestException('Order has no payment record');
+      }
+      if (current.payment.status !== PaymentStatus.PAID) {
+        await tx.payment.update({
+          where: { id: current.payment.id },
+          data: {
+            status: PaymentStatus.PAID,
+            providerReference: `accept_${order.id}`,
+          },
+        });
+      }
+      return tx.order.update({
+        where: { id: order.id },
+        data: { status: OrderStatus.ACCEPTED },
+        include: { items: true, payment: true },
+      });
+    });
+
+    this.emitOrderEvent({
+      event: 'order.updated',
+      orderId: updated.id,
+      status: updated.status,
+      storeId: updated.storeId,
+      customerId: updated.customerId,
+    });
+
+    return updated;
   }
 
   async updateStoreStatus(
@@ -159,50 +256,82 @@ export class OrdersService {
     dto: UpdateOrderStatusDto,
   ) {
     const order = await this.requireOrder(orderId);
-    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.roles);
+    await this.stores.assertStoreWriteAccess(
+      order.storeId,
+      user.id,
+      user.roles,
+    );
 
     if (
       order.status === OrderStatus.CANCELED ||
-      order.status === OrderStatus.DELIVERED
+      order.status === OrderStatus.DELIVERED ||
+      order.status === OrderStatus.REJECTED ||
+      order.status === OrderStatus.PENDING_ACCEPTANCE
     ) {
       throw new BadRequestException('Order cannot change status');
     }
 
     if (dto.status === OrderStatus.PREPARING) {
-      if (order.status !== OrderStatus.PAID) {
-        throw new BadRequestException('Order must be paid before preparing');
+      if (
+        order.status !== OrderStatus.PAID &&
+        order.status !== OrderStatus.ACCEPTED
+      ) {
+        throw new BadRequestException(
+          'Order must be accepted/paid before preparing',
+        );
       }
-      return this.prisma.order.update({
+      const next = await this.prisma.order.update({
         where: { id: order.id },
         data: { status: OrderStatus.PREPARING },
         include: { items: true, payment: true },
       });
+      this.emitOrderEvent({
+        event: 'order.updated',
+        orderId: next.id,
+        status: next.status,
+        storeId: next.storeId,
+        customerId: next.customerId,
+      });
+      return next;
     }
 
     if (dto.status === OrderStatus.READY) {
       const allowed: OrderStatus[] = [
         OrderStatus.PAID,
+        OrderStatus.ACCEPTED,
         OrderStatus.PREPARING,
         OrderStatus.WAITING_AT_STORE,
       ];
       if (!allowed.includes(order.status)) {
         throw new BadRequestException('Invalid transition to READY');
       }
+      let next: Prisma.OrderGetPayload<{
+        include: { items: true; payment: true };
+      }>;
       if (
         order.status === OrderStatus.WAITING_AT_STORE &&
         order.assignedCourierId
       ) {
-        return this.prisma.order.update({
+        next = await this.prisma.order.update({
           where: { id: order.id },
           data: { status: OrderStatus.ASSIGNED },
           include: { items: true, payment: true },
         });
+      } else {
+        next = await this.prisma.order.update({
+          where: { id: order.id },
+          data: { status: OrderStatus.READY },
+          include: { items: true, payment: true },
+        });
       }
-      return this.prisma.order.update({
-        where: { id: order.id },
-        data: { status: OrderStatus.READY },
-        include: { items: true, payment: true },
+      this.emitOrderEvent({
+        event: 'order.updated',
+        orderId: next.id,
+        status: next.status,
+        storeId: next.storeId,
+        customerId: next.customerId,
       });
+      return next;
     }
 
     throw new BadRequestException('Unsupported status');
@@ -214,16 +343,21 @@ export class OrdersService {
     dto: CancelOrderDto,
   ) {
     const order = await this.requireOrder(orderId);
-    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.roles);
+    await this.stores.assertStoreWriteAccess(
+      order.storeId,
+      user.id,
+      user.roles,
+    );
 
     if (
       order.status === OrderStatus.DELIVERED ||
-      order.status === OrderStatus.CANCELED
+      order.status === OrderStatus.CANCELED ||
+      order.status === OrderStatus.REJECTED
     ) {
       throw new BadRequestException('Order cannot be canceled');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const canceled = await this.prisma.$transaction(async (tx) => {
       await tx.payment.updateMany({
         where: { orderId: order.id },
         data: { status: PaymentStatus.CANCELED },
@@ -237,14 +371,29 @@ export class OrdersService {
         include: { items: true, payment: true },
       });
     });
+
+    this.emitOrderEvent({
+      event: 'order.updated',
+      orderId: canceled.id,
+      status: canceled.status,
+      storeId: canceled.storeId,
+      customerId: canceled.customerId,
+    });
+
+    return canceled;
   }
 
   async issueAssignmentToken(orderId: string, user: Express.User) {
     const order = await this.requireOrder(orderId);
-    await this.stores.assertStoreWriteAccess(order.storeId, user.id, user.roles);
+    await this.stores.assertStoreWriteAccess(
+      order.storeId,
+      user.id,
+      user.roles,
+    );
 
     const allowed: OrderStatus[] = [
       OrderStatus.PAID,
+      OrderStatus.ACCEPTED,
       OrderStatus.PREPARING,
       OrderStatus.READY,
       OrderStatus.WAITING_AT_STORE,
@@ -290,7 +439,8 @@ export class OrdersService {
 
     if (
       order.status === OrderStatus.CANCELED ||
-      order.status === OrderStatus.DELIVERED
+      order.status === OrderStatus.DELIVERED ||
+      order.status === OrderStatus.REJECTED
     ) {
       throw new BadRequestException('Order is closed');
     }
@@ -309,6 +459,7 @@ export class OrdersService {
 
     const scannableForWait: OrderStatus[] = [
       OrderStatus.PAID,
+      OrderStatus.ACCEPTED,
       OrderStatus.PREPARING,
       OrderStatus.READY,
     ];
@@ -361,6 +512,9 @@ export class OrdersService {
 
     const transitions: Record<OrderStatus, OrderStatus[]> = {
       [OrderStatus.CREATED]: [],
+      [OrderStatus.PENDING_ACCEPTANCE]: [],
+      [OrderStatus.ACCEPTED]: [],
+      [OrderStatus.REJECTED]: [],
       [OrderStatus.PAID]: [],
       [OrderStatus.PREPARING]: [],
       [OrderStatus.READY]: [OrderStatus.PICKED_UP],
@@ -402,7 +556,10 @@ export class OrdersService {
     },
     user: Express.User,
   ) {
-    if (hasRole(user.roles, UserRole.CUSTOMER) && order.customerId === user.id) {
+    if (
+      hasRole(user.roles, UserRole.CUSTOMER) &&
+      order.customerId === user.id
+    ) {
       return;
     }
     if (
@@ -411,13 +568,7 @@ export class OrdersService {
     ) {
       return;
     }
-    if (
-      hasAnyRole(
-        user.roles,
-        UserRole.STORE_ADMIN,
-        UserRole.STORE_STAFF,
-      )
-    ) {
+    if (hasAnyRole(user.roles, UserRole.STORE_ADMIN, UserRole.STORE_STAFF)) {
       await this.stores.assertStoreWriteAccess(
         order.storeId,
         user.id,

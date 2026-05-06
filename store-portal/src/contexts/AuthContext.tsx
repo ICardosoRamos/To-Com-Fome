@@ -9,16 +9,16 @@ import React, {
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthApi } from '@/api/generated/apis/AuthApi';
 import { Configuration } from '@/api/generated/runtime';
-import { getApiBaseUrl } from '@/api/env';
-import { readJson } from '@/api/json';
-import { createOpenApiConfiguration } from '@/api/openapi-configuration';
+import { getApiBaseUrl } from '@/lib/api-env';
+import { readJson } from '@/lib/api-json';
+import { createOpenApiConfiguration } from '@/lib/openapi-configuration';
 import {
   getAccessToken,
   getStoredUserEmail,
   setAccessToken,
   setStoredUserEmail,
-} from '@/api/tokens';
-import type { StoreDetail, StoreListItem } from '@/api/types';
+} from '@/lib/tokens';
+import type { StoreDetail, StoreListItem } from '@/lib/domain-types';
 import { getDeviceId } from '@/lib/device-id';
 import { getRolesFromPayload } from '@/lib/jwt-payload';
 import { DEVICE_LABEL_PORTAL_WEB } from '@/lib/brand';
@@ -26,8 +26,8 @@ import { isPortalAllowedRoles } from '@/lib/portal-roles';
 import {
   useStoreDetailQuery,
   useStoresListQuery,
-} from '@/api/stores-queries';
-import { qk } from '@/api/query-keys';
+} from '@/queries/stores-queries';
+import { qk } from '@/lib/query-keys';
 
 const CURRENT_STORE_KEY = 'current_store_id';
 

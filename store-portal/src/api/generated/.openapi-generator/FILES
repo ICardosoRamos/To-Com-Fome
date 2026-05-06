@@ -23,6 +23,7 @@ models/CreateModifierOptionDto.ts
 models/CreateOrderDto.ts
 models/CreateOrderItemDto.ts
 models/CreateStoreDto.ts
+models/DaySlotDto.ts
 models/LoginDto.ts
 models/LogoutDto.ts
 models/MenuLineSelectionGroupDto.ts
@@ -33,10 +34,12 @@ models/RegisterStoreDto.ts
 models/ScanOrderDto.ts
 models/SelectedMenuOptionDto.ts
 models/StartCourierSessionDto.ts
+models/StoreOrderResponseDto.ts
 models/UpdateModifierOptionDto.ts
 models/UpdateOrderStatusDto.ts
 models/UpdateStoreDto.ts
 models/UpsertCartItemDto.ts
 models/VerifyLoginDeviceDto.ts
+models/WeeklyHoursDayDto.ts
 models/index.ts
 runtime.ts

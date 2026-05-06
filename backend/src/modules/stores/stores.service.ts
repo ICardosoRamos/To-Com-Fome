@@ -4,8 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, UserRole } from '@prisma/client';
+import { Prisma, Store, UserRole } from '@prisma/client';
 import { hasRole } from '../../common/auth/user-roles';
+import {
+  isAcceptingOrdersNow as computeAcceptingOrdersNow,
+  type WeeklyHours,
+} from '../../common/utils/store-hours';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
@@ -16,20 +20,51 @@ export class StoresService {
   constructor(private readonly prisma: PrismaService) {}
 
   listPublic() {
-    return this.prisma.store.findMany({
-      where: { isActive: true },
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        description: true,
-        deliveryFee: true,
-        minimumOrder: true,
-        city: true,
-        state: true,
-      },
-    });
+    return this.prisma.store
+      .findMany({
+        where: { isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          description: true,
+          deliveryFee: true,
+          minimumOrder: true,
+          city: true,
+          state: true,
+          isActive: true,
+          manualOpen: true,
+          scheduleEnabled: true,
+          timezone: true,
+          weeklyHours: true,
+        },
+      })
+      .then((rows) =>
+        rows.map((s) => ({
+          ...s,
+          acceptingOrdersNow: this.isAcceptingOrdersNow(s),
+        })),
+      );
+  }
+
+  /** Considera isActive + manualOpen + horário automático (se scheduleEnabled). */
+  isAcceptingOrdersNow(
+    store: Pick<
+      Store,
+      'isActive' | 'manualOpen' | 'scheduleEnabled' | 'timezone' | 'weeklyHours'
+    >,
+  ): boolean {
+    if (!store.isActive) {
+      return false;
+    }
+    const hours = store.weeklyHours as WeeklyHours | null;
+    return computeAcceptingOrdersNow(
+      store.manualOpen,
+      store.scheduleEnabled,
+      store.timezone,
+      hours,
+    );
   }
 
   /** Lojas que o usuário pode gerenciar (dono e/ou equipe — união sem duplicar). */
@@ -43,21 +78,16 @@ export class StoresService {
       minimumOrder: true,
       city: true,
       state: true,
+      isActive: true,
+      manualOpen: true,
+      scheduleEnabled: true,
+      timezone: true,
+      weeklyHours: true,
     } as const;
 
-    const byId = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        slug: string;
-        description: string | null;
-        deliveryFee: unknown;
-        minimumOrder: unknown;
-        city: string | null;
-        state: string | null;
-      }
-    >();
+    type StoreMineRow = Prisma.StoreGetPayload<{ select: typeof select }>;
+
+    const byId = new Map<string, StoreMineRow>();
 
     if (hasRole(roles, UserRole.STORE_ADMIN)) {
       const owned = await this.prisma.store.findMany({
@@ -80,9 +110,12 @@ export class StoresService {
       }
     }
 
-    return Array.from(byId.values()).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
+    return Array.from(byId.values())
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((s) => ({
+        ...s,
+        acceptingOrdersNow: this.isAcceptingOrdersNow(s),
+      }));
   }
 
   async getById(id: string) {
@@ -91,6 +124,14 @@ export class StoresService {
       throw new NotFoundException('Store not found');
     }
     return store;
+  }
+
+  async getByIdPublic(id: string) {
+    const store = await this.getById(id);
+    return {
+      ...store,
+      acceptingOrdersNow: this.isAcceptingOrdersNow(store),
+    };
   }
 
   async create(ownerId: string, ownerRoles: UserRole[], dto: CreateStoreDto) {
@@ -107,6 +148,12 @@ export class StoresService {
           slug,
           description: dto.description,
           isActive: dto.isActive ?? true,
+          manualOpen: dto.manualOpen ?? true,
+          scheduleEnabled: dto.scheduleEnabled ?? false,
+          timezone: dto.timezone ?? 'America/Sao_Paulo',
+          weeklyHours: dto.weeklyHours
+            ? (dto.weeklyHours as unknown as Prisma.InputJsonValue)
+            : undefined,
           addressLine1: dto.addressLine1,
           city: dto.city,
           state: dto.state,
@@ -139,6 +186,15 @@ export class StoresService {
       slug: dto.slug ? this.slugify(dto.slug) : undefined,
       description: dto.description,
       isActive: dto.isActive,
+      manualOpen: dto.manualOpen,
+      scheduleEnabled: dto.scheduleEnabled,
+      timezone: dto.timezone,
+      weeklyHours:
+        dto.weeklyHours === undefined
+          ? undefined
+          : dto.weeklyHours === null
+            ? Prisma.JsonNull
+            : (dto.weeklyHours as unknown as Prisma.InputJsonValue),
       addressLine1: dto.addressLine1,
       city: dto.city,
       state: dto.state,

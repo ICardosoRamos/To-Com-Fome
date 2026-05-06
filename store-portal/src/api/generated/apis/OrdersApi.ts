@@ -18,6 +18,7 @@ import type {
   CancelOrderDto,
   CourierDeliveryStatusDto,
   CreateOrderDto,
+  StoreOrderResponseDto,
   UpdateOrderStatusDto,
 } from '../models/index';
 import {
@@ -27,6 +28,8 @@ import {
     CourierDeliveryStatusDtoToJSON,
     CreateOrderDtoFromJSON,
     CreateOrderDtoToJSON,
+    StoreOrderResponseDtoFromJSON,
+    StoreOrderResponseDtoToJSON,
     UpdateOrderStatusDtoFromJSON,
     UpdateOrderStatusDtoToJSON,
 } from '../models/index';
@@ -50,6 +53,11 @@ export interface OrdersControllerIssueTokenRequest {
 
 export interface OrdersControllerListForStoreRequest {
     storeId: string;
+}
+
+export interface OrdersControllerRespondAsStoreRequest {
+    id: string;
+    storeOrderResponseDto: StoreOrderResponseDto;
 }
 
 export interface OrdersControllerUpdateDeliveryRequest {
@@ -146,6 +154,20 @@ export interface OrdersApiInterface {
     /**
      */
     ordersControllerListMine(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+
+    /**
+     * 
+     * @param {string} id ID do pedido
+     * @param {StoreOrderResponseDto} storeOrderResponseDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof OrdersApiInterface
+     */
+    ordersControllerRespondAsStoreRaw(requestParameters: OrdersControllerRespondAsStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>>;
+
+    /**
+     */
+    ordersControllerRespondAsStore(requestParameters: OrdersControllerRespondAsStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
 
     /**
      * 
@@ -414,6 +436,54 @@ export class OrdersApi extends runtime.BaseAPI implements OrdersApiInterface {
      */
     async ordersControllerListMine(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.ordersControllerListMineRaw(initOverrides);
+    }
+
+    /**
+     */
+    async ordersControllerRespondAsStoreRaw(requestParameters: OrdersControllerRespondAsStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError(
+                'id',
+                'Required parameter "id" was null or undefined when calling ordersControllerRespondAsStore().'
+            );
+        }
+
+        if (requestParameters['storeOrderResponseDto'] == null) {
+            throw new runtime.RequiredError(
+                'storeOrderResponseDto',
+                'Required parameter "storeOrderResponseDto" was null or undefined when calling ordersControllerRespondAsStore().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("access-token", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/orders/{id}/store-response`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters['id']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: StoreOrderResponseDtoToJSON(requestParameters['storeOrderResponseDto']),
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async ordersControllerRespondAsStore(requestParameters: OrdersControllerRespondAsStoreRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.ordersControllerRespondAsStoreRaw(requestParameters, initOverrides);
     }
 
     /**
